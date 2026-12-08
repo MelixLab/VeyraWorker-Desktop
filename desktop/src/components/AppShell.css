@@ -1,0 +1,354 @@
+.mc-root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg-chrome);
+  color: var(--fg);
+}
+/* 亚克力窗口：外框（标题栏 / 导航栏 / 面板间隙）透出系统毛玻璃。
+   再按主题压一层色：深色加黑、浅色加白 —— 系统背板本身不保证跟随应用主题。 */
+:root[data-backdrop="acrylic"] .mc-root {
+  background: color-mix(in oklab, var(--bg-chrome) 72%, transparent);
+}
+
+/* 左边缘不留白，让按钮栏与标题栏连成一体 */
+.mc-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding: 0 8px 8px 0;
+}
+
+.mc-columns {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  /* 面板之间的缝隙（右侧栏与聊天区靠得更紧） */
+  gap: 4px;
+}
+
+.mc-panel {
+  position: relative;
+  border-radius: var(--radius-xl);
+  /* 面板是消息流的裁剪祖先：superellipse 会让滚动内容每帧走非矩形裁剪，
+     实测 144Hz 下滚动从 ~107fps 掉到 ~70fps。普通圆角走快速路径，视觉差异很小。 */
+  corner-shape: round;
+  overflow: hidden;
+}
+.mc-panel--conversations {
+  /* 宽度由外层 .mc-listcol 控制（可拖拽调节） */
+  width: 100%;
+  flex-shrink: 0;
+  /* 与聊天区同底色 */
+  background: var(--bg);
+}
+
+/* 左栏列容器：宽度由 App 行内样式写入，右边缘挂一条透明拖拽热区 */
+.mc-listcol {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* 热区骑在 4px 缝隙上：right -7px + 宽 10px → 中心正好落在缝隙中点 */
+.mc-listresize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -7px;
+  z-index: 6;
+  width: 10px;
+  overflow: hidden;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* 拖拽指示线（左右两侧共用一套）：黑白、跟随鼠标纵向位置、两端渐隐。
+   App 在 pointermove 时把鼠标相对高度写进 --cursor-y。 */
+.mc-listresize::after,
+.mc-inspresize::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: var(--cursor-y, 50%);
+  width: 1px;
+  height: 320px;
+  background: var(--fg-subtle);
+  transform: translate(-50%, -50%);
+  /* 两端淡出，避免线条硬切 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 20%,
+    #000 80%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 20%,
+    #000 80%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition:
+    opacity var(--dur) var(--ease),
+    top 60ms linear;
+  pointer-events: none;
+}
+
+.mc-listresize:hover::after,
+.mc-listresize[data-dragging="true"]::after,
+.mc-inspresize:hover::after,
+.mc-inspresize:active::after {
+  opacity: 1;
+}
+
+/*
+ * 右侧检查器展开/收起 —— keyframe 动画（data-collapsed 切换时
+ * animation-name 跟着切换，动画必定重新播放，不依赖 transition 机制）。
+ * data-animated 由 App 在首次手动切换后置 true，避免启动/进设置页时重播动画。
+ * keyframes 用 var(--inspector-w)（App 以行内样式写入，宽度可拖拽调节）。
+ */
+.mc-inspwrap {
+  display: flex;
+  width: var(--inspector-w);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* 右侧面板宽度拖拽把手：骑在面板与正文之间的间隙上。
+   gap 4px + margin -5px 让它在布局上净占 0，最终缝隙与左侧一致（4px），
+   且热区中心正好落在缝隙中间。 */
+.mc-inspresize {
+  position: relative;
+  width: 6px;
+  flex-shrink: 0;
+  margin: 0 -5px;
+  overflow: hidden;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 5;
+}
+
+.mc-inspwrap > .mc-panel--inspector {
+  width: var(--inspector-w);
+  flex-shrink: 0;
+}
+/* 收起的静态终态（动画不可用时也保证功能正确） */
+.mc-inspwrap[data-collapsed="true"] {
+  width: 0;
+  margin-left: -4px; /* 连同 .mc-columns 的 gap 一起收走，内容面板贴到右缘 */
+  opacity: 0;
+  pointer-events: none;
+}
+.mc-inspwrap[data-animated="true"][data-collapsed="false"] {
+  animation: mc-insp-expand 240ms cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+.mc-inspwrap[data-animated="true"][data-collapsed="true"] {
+  animation: mc-insp-collapse 240ms cubic-bezier(0.2, 0, 0.2, 1) both;
+}
+@keyframes mc-insp-collapse {
+  from {
+    width: var(--inspector-w);
+    margin-left: 0;
+    opacity: 1;
+  }
+  to {
+    width: 0;
+    margin-left: -8px;
+    opacity: 0;
+  }
+}
+@keyframes mc-insp-expand {
+  from {
+    width: 0;
+    margin-left: -8px;
+    opacity: 0;
+  }
+  to {
+    width: var(--inspector-w);
+    margin-left: 0;
+    opacity: 1;
+  }
+}
+/*
+ * 壁纸模式下展开检查器不能动 opacity：.mc-inspwrap 是整块右侧面板的祖先，
+ * 淡入期间里面所有卡片玻璃只能糊到子树内部（看起来就是没模糊）。
+ * 只留宽度 / 外边距收放 —— 尺寸变化不产生背板根。
+ * 收起方向仍用原 keyframes（面板本来就在消失，终态 opacity:0 必须保留）。
+ */
+@keyframes mc-insp-expand-glass {
+  from {
+    width: 0;
+    margin-left: -8px;
+  }
+  to {
+    width: var(--inspector-w);
+    margin-left: 0;
+  }
+}
+:root[data-wallpaper="true"] .mc-inspwrap[data-animated="true"][data-collapsed="false"] {
+  animation-name: mc-insp-expand-glass;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-inspwrap[data-animated="true"] {
+    animation: none;
+  }
+}
+.mc-panel--inspector {
+  width: var(--inspector-w);
+  flex-shrink: 0;
+  /* 与聊天区同底色 */
+  background: var(--bg);
+}
+.mc-panel--content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+/*
+ * 对话区。用 display:contents 让 ChatHeader / MessageList / Composer
+ * 仍然是 .mc-panel--content 的 flex 子项；切到设置页时整层 display:none，
+ * 这样返回对话时滚动位置和输入框高度都还在。
+ */
+.mc-contentview {
+  display: contents;
+}
+.mc-contentview[data-hidden="true"] {
+  display: none;
+}
+
+/*
+ * 新对话空态：消息流（Logo + 标题）、输入框、建议作为一组垂直居中；
+ * 普通会话下仍然占满剩余高度，消息流滚动。
+ */
+.mc-chatflow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.mc-chatflow[data-empty="true"] {
+  justify-content: center;
+  /* 底部留白把整组内容再往上托一些，输入框落在视觉中心偏上 */
+  padding: 0 0 clamp(24px, 14vh, 140px);
+}
+.mc-chatflow[data-empty="true"] .mc-streamwrap {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.mc-chatflow[data-empty="true"] .mc-stream {
+  flex: none;
+  overflow: visible;
+  padding: 0 20px;
+}
+.mc-chatflow[data-empty="true"] .mc-stream__inner {
+  min-height: 0;
+}
+.mc-chatflow[data-empty="true"] .mc-empty {
+  flex: none;
+  padding: 0 0 20px;
+  gap: 16px;
+}
+.mc-chatflow[data-empty="true"] .mc-composerwrap {
+  padding-top: 0;
+  padding-bottom: 10px;
+}
+
+/*
+ * 输入框上方的悬浮胶囊（进度 / 文件改动 / 返回底部）不占文档流，会盖住消息流
+ * 最后一行——压缩分隔线沉到列表末尾后正好撞上它。有胶囊时给流底部补一段留白，
+ * 把内容整体上移一个胶囊的高度（原有 8px 留白 + 28px 胶囊 + 12px 悬浮间距）。
+ * 状态行可见时，额外留白改到状态行上方：正文仍为胶囊让位，状态行保持原来的低位。
+ * 胶囊被关闭（dismissed）后不再渲染，留白自动消失。
+ */
+.mc-chatflow:has(.mc-sessionpill) .mc-stream__list {
+  padding-bottom: calc(8px + 28px + 12px);
+}
+/*
+ * 状态行（思考中 / 等待模型响应 / 正在执行 xxx）在胶囊正下方时会被盖住：
+ * 原来把留白加在状态行「上方」，状态行本身仍贴着底部。这里改成给列表补足
+ * 底部留白（胶囊高度 + 间距），状态行自然被顶到胶囊上方。
+ */
+.mc-chatflow:has(.mc-sessionpill):has(.mc-statusline) .mc-stream__list {
+  padding-bottom: calc(8px + 28px + 16px);
+}
+.mc-chatflow:has(.mc-sessionpill):has(.mc-statusline) .mc-stream__list > .mc-statusline {
+  margin-top: 0;
+}
+
+/*
+ * 主区域视图切换（对话 / 轨迹）：悬浮胶囊 + 毛玻璃，浮在内容上方，
+ * 不占一行布局，也不把消息流往下挤。
+ */
+.mc-viewtabs {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--surface) 52%, transparent);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  transform: translateX(-50%);
+}
+.mc-viewtabs__tab {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.mc-viewtabs__tab:hover {
+  color: var(--fg);
+}
+.mc-viewtabs__tab[aria-selected="true"] {
+  background: color-mix(in oklab, var(--fg) 15%, transparent);
+  color: var(--fg);
+}
+
+/* 提示词视图占满剩余高度并自行滚动；对话区隐藏但不卸载，滚动位置不丢 */
+.mc-promptview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.mc-chatflow[data-hidden="true"] {
+  display: none;
+}
+
+/*
+ * 自定义背景：壁纸铺在 body 与面板之间，所以这里把面板底色让出通透度。
+ * --wallpaper-ui（0.2–1）由 AppBackground 写在 :root 上，越小壁纸透得越多；
+ * 只动三个大面板和外壳，对话框 / 弹层仍用不透明底色，保证可读性。
+ */
+:root[data-wallpaper="true"] body,
+:root[data-wallpaper="true"] .mc-root {
+  background: transparent;
+}
+:root[data-wallpaper="true"] .mc-panel--conversations,
+:root[data-wallpaper="true"] .mc-panel--content,
+:root[data-wallpaper="true"] .mc-panel--inspector {
+  background: color-mix(in srgb, var(--bg) calc(var(--wallpaper-ui, 0.72) * 100%), transparent);
+}

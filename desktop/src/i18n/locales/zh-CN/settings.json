@@ -1,0 +1,905 @@
+{
+  "language": {
+    "section": "语言",
+    "title": "界面语言",
+    "description": "选择 VeyraWorker 界面的显示语言，切换后立即生效，无需重启。",
+    "system": "跟随系统"
+  },
+  "speech": {
+    "section": "语色",
+    "field": "回复语色",
+    "desc": "选择 AI 回复的语气风格，切换后立即生效。",
+    "options": {
+      "normal": "普通",
+      "tafei": "永雏塔菲",
+      "dazui": "大嘴"
+    }
+  },
+  "progressPill": {
+    "field": "输入框上方信息胶囊",
+    "desc": "输入框上方信息胶囊的收起时机：提交后消失，或对话结束后消失。",
+    "options": {
+      "commit": "提交后消失",
+      "turn-end": "对话结束后消失"
+    }
+  },
+  "nav": {
+    "heading": "设置",
+    "ariaLabel": "设置分区",
+    "back": "返回对话"
+  },
+  "sections": {
+    "general": "常规",
+    "appearance": "外观",
+    "shortcuts": "快捷键",
+    "island": "AI 悬浮岛",
+    "projects": "项目",
+    "worktree": "Worktrees",
+    "rules": "规则",
+    "models": "模型",
+    "memory": "记忆",
+    "archive": "归档",
+    "about": "关于",
+    "hooks": "Hooks",
+    "dataImport": "数据导入",
+    "learning": "自我学习",
+    "rewind": "会话回滚",
+    "sandbox": "沙箱",
+    "approvals": "审批规则",
+    "storage": "存储",
+    "connections": "连接",
+    "usage": "使用统计",
+    "webSearch": "网页搜索",
+    "agents": "子 Agent"
+  },
+  "island": {
+    "section": "AI 悬浮岛",
+    "field": "启用悬浮岛",
+    "desc": "在屏幕顶部居中显示所有运行中会话的状态胶囊；鼠标放上去可展开成对话小窗，直接输入或停止任务。",
+    "model": {
+      "field": "悬浮岛模型",
+      "desc": "从悬浮岛发送消息时，目标会话会先切换到这个模型（对后续回合生效，正在生成的回合不受影响，主窗口的模型切换会覆盖它）；留空或该模型不可用时跟随会话当前模型。",
+      "followMain": "跟随会话模型",
+      "saveFailed": "保存悬浮岛模型失败"
+    }
+  },
+  "close": {
+    "section": "关闭方式",
+    "field": "关闭窗口时",
+    "desc": "关闭主窗口时的行为：每次询问、隐藏到系统托盘继续后台运行，或直接退出。",
+    "options": {
+      "ask": "每次询问",
+      "tray": "缩小到托盘",
+      "quit": "直接关闭"
+    }
+  },
+  "update": {
+    "section": "更新",
+    "field": "静默下载更新",
+    "desc": "检查到新版本时在后台静默下载，完成后导航栏左下角出现重启按钮，点击即可安装。"
+  },
+  "worktree": {
+    "create": {
+      "section": "创建与清理"
+    },
+    "root": {
+      "label": "工作树根目录",
+      "hint": "留空以使用默认位置；修改后重启应用生效。",
+      "choose": "选择文件夹"
+    },
+    "fetch": {
+      "label": "创建工作树前始终获取上游更新",
+      "hint": "创建时先获取上游；离线或没有远端时自动跳过。"
+    },
+    "cleanup": {
+      "label": "自动删除旧工作树",
+      "hint": "先保存一份恢复快照。"
+    },
+    "maxKeep": {
+      "label": "保留的工作树数量",
+      "hint": "较旧的工作树会自动删除。已置顶或进行中的聊天所用的工作树会保留。"
+    },
+    "confirmDelete": {
+      "label": "删除工作树前询问"
+    },
+    "managed": {
+      "title": "托管的工作树",
+      "refresh": "刷新",
+      "loading": "加载中…",
+      "empty": "尚无工作树",
+      "inUse": "使用中",
+      "delete": "删除",
+      "confirm": "确认删除"
+    }
+  },
+  "rules": {
+    "importSection": "导入设置",
+    "agents": {
+      "label": "将 AGENTS.md 包含在上下文中",
+      "hint": "智能体将读取根目录中的 AGENTS.md 文件并将其添加到上下文中。"
+    },
+    "claude": {
+      "label": "将 CLAUDE.md 包含在上下文中",
+      "hint": "智能体将读取根目录中的 CLAUDE.md 和 CLAUDE.local.md 文件并将其添加到上下文中。"
+    },
+    "title": "规则",
+    "hint": "创建并管理规则，在聊天过程中遵循这些规则。",
+    "refresh": "刷新规则",
+    "create": "创建",
+    "empty": "暂无规则",
+    "emptyHint": "点击新建以添加你的第一个规则",
+    "noWorkspace": "请先选择工作区",
+    "noWorkspaceHint": "规则保存在当前项目的 .veyraworker/rules 目录中。",
+    "clickToEdit": "点击编辑规则",
+    "deleteAria": "删除规则「{{name}}」",
+    "confirmDeleteAria": "删除规则「{{name}}」",
+    "createTitle": "新建规则",
+    "editTitle": "编辑规则「{{name}}」",
+    "editorDesc": "规则会随项目一起注入系统提示词；支持 Markdown。",
+    "name": "规则名称",
+    "namePlaceholder": "例如 code-style",
+    "nameHint": "小写字母、数字和连字符，例如 code-style",
+    "nameRule": "名称只能包含小写字母、数字和连字符，且不能以连字符开头或结尾。",
+    "content": "规则内容",
+    "contentPlaceholder": "例如：所有新增函数必须写 JSDoc；不要修改 generated/ 目录。",
+    "loadFailed": "规则加载失败",
+    "readFailed": "规则读取失败",
+    "saveFailed": "规则保存失败",
+    "deleteFailed": "规则删除失败",
+    "saved": "已保存规则「{{name}}」",
+    "deleted": "已删除规则「{{name}}」"
+  },
+  "appearance": {
+    "themeSection": "主题",
+    "themeField": "外观主题",
+    "themeDesc": "「跟随系统」会实时跟随 Windows 的浅色 / 深色设置。切换后会立即生效，不需要重启。",
+    "paletteSection": "配色",
+    "paletteDesc": "选择强调色与画布色调。深浅两种模式各自调校，切换明暗时会自动适配。",
+    "backgroundSection": "自定义背景",
+    "backgroundDesc": "用图片或视频当背景层，铺在所有面板下面。可以一次导入多张，按「图片 / 视频」分页浏览、点一下切换；打开轮播会按顺序自动循环。视频静音播放；「面板不透明度」越低，壁纸透出来得越多，文字可读性也会下降。",
+    "backgroundEnable": "自定义背景",
+    "backgroundImage": "图片",
+    "backgroundVideo": "视频",
+    "backgroundAdd": "导入…",
+    "backgroundRemove": "移除",
+    "backgroundEmpty": "这一类还没有背景，点「导入」选文件",
+    "backgroundCount": "{{count}} 张",
+    "backgroundCarousel": "自动轮播",
+    "backgroundSound": "视频声音",
+    "backgroundInterval": "轮播间隔",
+    "backgroundSeconds": "{{count}} 秒",
+    "backgroundMinutes": "{{count}} 分钟",
+    "backgroundOpacity": "背景不透明度",
+    "backgroundBrightness": "亮度",
+    "backgroundBlur": "模糊",
+    "backgroundPanel": "面板不透明度",
+    "palette": {
+      "classic": "经典色",
+      "lava": "熔岩橙",
+      "bee": "蜜蜂黄",
+      "mint": "薄荷绿",
+      "parchment": "羊皮纸",
+      "harmony": "和谐蓝"
+    },
+    "theme": {
+      "system": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    },
+    "fontSection": "字体",
+    "fontDesc": "「界面字体」作用于聊天、侧栏等界面文字，「代码字体」作用于代码块、diff 等等宽文字。可选择系统字体或导入本地字体文件（ttf / otf / woff / woff2），切换立即生效。",
+    "importField": "导入字体",
+    "importButton": "导入字体…",
+    "uiFont": "界面字体",
+    "codeFont": "代码字体",
+    "defaultFont": "默认",
+    "fontsLoading": "系统字体读取中…点击重试",
+    "imported": "{{name}}（已导入）"
+  },
+  "shortcuts": {
+    "title": "快捷键",
+    "description": "键盘快捷键一览。",
+    "ctrlHint": "macOS 上以 ⌘ 取代 Ctrl",
+    "items": {
+      "search": "对话全文检索",
+      "quickOpen": "文件快开",
+      "sideChat": "侧边聊天",
+      "terminal": "终端",
+      "send": "发送消息",
+      "commit": "提交 Git 变更"
+    }
+  },
+  "memory": {
+    "toggleTitle": "记忆",
+    "toggleDesc": "开启后，每个回合结束会用一次轻量请求回顾新对话，把值得长期记住的事（偏好、纠正、项目决策）写进记忆；记忆索引也会注入每次对话，AI 可按需读写。关闭后这三件事都会停止——但已有记忆文件不会被删除，需要时仍可用普通文件方式读取。",
+    "toggleField": "启用记忆",
+    "toggleFailed": "开关保存失败",
+    "scope": {
+      "user": "个人记忆",
+      "project": "项目记忆"
+    },
+    "descUser": "跨工作区保留的长期记忆：你的偏好、常用工作流、经验。存在 ~/.veyraworker/memory/，新会话开始时索引自动注入，AI 用记忆工具按需读写。",
+    "descProject": "当前工作区专属的记忆，存在项目的 .veyraworker/memory/（不进 git）。",
+    "descProjectNamed": "当前工作区（{{workspace}}）专属的记忆，存在项目的 .veyraworker/memory/（不进 git）。",
+    "count_one": "已存 {{count}} 条",
+    "count_other": "已存 {{count}} 条",
+    "count_few": "已存 {{count}} 条",
+    "count_many": "已存 {{count}} 条",
+    "create": "新建记忆",
+    "empty": "还没有记忆 —— 对话中 AI 学到值得长期记住的事会自动存进来，也可以在这里手动新建。",
+    "clickToEdit": "点击编辑",
+    "noDescription": "（无描述）",
+    "deleteAria": "删除 {{name}}",
+    "confirmDeleteAria": "确认删除 {{name}}",
+    "editTitle": "编辑{{scope}} · {{name}}",
+    "createTitle": "新建{{scope}}",
+    "editorDesc": "编辑 Markdown 原文；frontmatter 里的 description 会进入 MEMORY.md 索引（新会话生效）。",
+    "name": "名称",
+    "namePlaceholder": "kebab-case，例如 docker-cli",
+    "nameHint": "将保存为 <名称>.md",
+    "nameRule": "名称为小写 kebab-case（字母、数字、连字符），最长 64 字符",
+    "saved": "已保存{{scope}}「{{name}}」",
+    "deleted": "已删除{{scope}}「{{name}}」",
+    "loadFailed": "记忆加载失败",
+    "readFailed": "记忆读取失败",
+    "saveFailed": "记忆保存失败",
+    "deleteFailed": "记忆删除失败",
+    "clearAction": "全部删除",
+    "clearConfirm": "确认全部删除？",
+    "clearDone": "已删除全部记忆",
+    "clearFailed": "记忆清空失败"
+  },
+  "archive": {
+    "section": "归档",
+    "desc": "归档的会话不出现在聊天列表里，随时可以恢复。在聊天列表里把鼠标悬停到某条会话上，点右侧的归档图标即可归档。删除会同时删掉会话记录，无法恢复。",
+    "empty": "暂无归档会话",
+    "item": "会话 · {{when}}",
+    "unknownTime": "未知时间",
+    "deleteAll": "全部删除",
+    "confirmDeleteAll": "确认全部删除？",
+    "deleteAria": "永久删除 {{name}}",
+    "confirmDeleteAria": "永久删除 {{name}}"
+  },
+  "about": {
+    "loading": "正在读取版本信息…",
+    "version": "版本号",
+    "newVersion": "发现新版本",
+    "checking": "检查中…",
+    "check": "检查版本",
+    "author": "作者",
+    "repo": "开源仓库",
+    "openInBrowser": "用浏览器打开",
+    "upToDate": "已是最新版本",
+    "checkFailed": "版本检查失败：{{error}}",
+    "license": "开源协议",
+    "basedOn": "基于项目",
+    "legalNotice": "本项目（VeyraWorker）是对 VeyraWorker 的二次开发，遵循 GNU General Public License v3.0 或更新版本（GPL-3.0-or-later）分发。原项目版权归 MuLiuSaMa（木流）所有，本项目的修改同样以 GPL-3.0-or-later 开放。你可以自由使用、修改、再分发，但必须保留同样的协议与原作者署名。",
+    "architecture": "由 AI 模型驱动的桌面智能体。"
+  },
+  "confirm": {
+    "deleteTitle": "确认删除？",
+    "deleteMessage": "「{{name}}」删除后无法恢复。",
+    "clearTitle": "确认全部删除？",
+    "clearMessage": "这会删除全部记录，且无法恢复。"
+  },
+  "actions": {
+    "add": "添加",
+    "cancel": "取消",
+    "confirmDelete": "确认删除",
+    "delete": "删除",
+    "edit": "编辑",
+    "restore": "恢复",
+    "save": "保存",
+    "saving": "保存中…"
+  },
+  "projects": {
+    "desc": "管理已添加的工作区。添加项目会在该目录新建一个对话；移除只会从列表中隐藏，聊天记录和文件都不会删除。",
+    "add": "添加项目",
+    "empty": "还没有添加任何工作区。",
+    "removeTitle": "移除项目",
+    "removeMessage": "确定移除「{{name}}」吗？只会从列表中隐藏，聊天记录和文件都不会删除。",
+    "removeConfirm": "移除",
+    "batchManage": "批量管理",
+    "batchCancel": "取消",
+    "batchRemove": "移除所选",
+    "batchRemoveCount": "移除所选 · {{count}}",
+    "batchSelectAll": "全选",
+    "batchSelected": "已选 {{count}} 个",
+    "batchRemoveTitle": "移除所选项目",
+    "batchRemoveMessage": "移除选中的 {{count}} 个项目？只从列表隐藏，会话和文件都不受影响。",
+    "batchActiveHint": "当前项目不能移除"
+  },
+  "models": {
+    "section": "模型",
+    "desc": "在这里添加模型服务商，并填写你要使用的模型名称。",
+    "count_one": "已配置 {{count}} 个模型",
+    "count_other": "已配置 {{count}} 个模型",
+    "count_few": "已配置 {{count}} 个模型",
+    "count_many": "已配置 {{count}} 个模型",
+    "add": "添加模型",
+    "empty": "还没有配置任何模型。点击「添加模型」开始。",
+    "managedBadge": "由 magpie 管理",
+    "managedHint": "这些模型由 magpie 提供。magpie 连接或断开后需重启 VeyraWorker 才会刷新。启用状态与思考强度会保留。",
+    "deleteTitle": "删除服务商",
+    "deleteMessage": "确定删除「{{name}}」吗？删除后需要重新配置才能使用。",
+    "restartTitle": "保存会重启本地服务",
+    "restartMessage": "模型改动需要重启本地 agent 服务才能生效，正在进行的回合会被中断。仍要保存吗？",
+    "restartConfirm": "仍要保存",
+    "editGroup": "编辑该服务商",
+    "deleteGroupAria": "删除服务商 {{name}}",
+    "deleteGroupTitle": "删除服务商",
+    "deleteGroupMessage": "确定删除「{{name}}」及其下 {{count}} 个模型吗？删除后需要重新配置才能使用。",
+    "colModel": "模型",
+    "colProvider": "服务商",
+    "colActions": "操作",
+    "active": "当前",
+    "enableAria": "启用 {{name}}",
+    "levels": "推理等级",
+    "levelRemoveAria": "移除 {{level}}",
+    "levelRemoveTitle": "移除这一档",
+    "levelsAuto": "留空则按模型名自动匹配（当前为 {{levels}}）",
+    "levelsManual": "已手动指定。清空所有档位可恢复按模型名自动匹配。",
+    "modalityOptions": {
+      "text": "文本",
+      "image": "图片",
+      "pdf": "PDF"
+    },
+    "ttlOptions": {
+      "fiveMinutes": "5 分钟（默认）",
+      "auto": "自动（按会话节奏）",
+      "oneHour": "1 小时（Anthropic 长 TTL）"
+    },
+    "summaryOptions": {
+      "none": "不下发（省 token）",
+      "auto": "自动",
+      "concise": "简略",
+      "detailed": "详细"
+    },
+    "compactionOptions": {
+      "auto": "自动（官方端点启用）",
+      "on": "强制开启（兼容网关）",
+      "off": "关闭（只用本地摘要）"
+    },
+    "authOptions": {
+      "protocolDefault": "协议默认（Anthropic x-api-key / OpenAI Bearer）",
+      "bearer": "Authorization: Bearer",
+      "azureKey": "api-key 头（Azure OpenAI）",
+      "bedrockKey": "Bedrock-API-Key（Amazon Bedrock）",
+      "none": "不带鉴权头（本地推理 / 头里自带）"
+    },
+    "picker": {
+      "title": "添加模型服务商",
+      "desc": "选择服务商后，再填写你要使用的模型名称；API 格式之后也能随时切换。没有找到？用「自定义服务商」手动填写端点。",
+      "search": "搜索",
+      "searchPlaceholder": "按名称或 id 搜索，例如 deepseek",
+      "custom": "自定义服务商",
+      "customMeta": "手动填写端点与密钥",
+      "needEndpoint": "需填写端点",
+      "noMatch": "没有匹配的服务商 —— 可以试试「自定义服务商」"
+    },
+    "form": {
+      "addTitle": "添加模型 · {{name}}",
+      "editTitle": "编辑模型",
+      "desc": "服务商已选好，下面填写模型本身的配置。API 密钥保存在本地（Windows 凭据加密），不会离开这台机器。",
+      "customProviderName": "自定义服务商",
+      "providerName": "服务商名称",
+      "providerNamePlaceholder": "例如 My Provider",
+      "providerNameHint": "显示在模型列表的服务商一栏",
+      "provider": "服务商",
+      "apiFormat": "API 格式",
+      "apiFormatAuto": "已按请求地址自动识别；手动选择后不再自动切换",
+      "apiFormatDesc": "决定请求打到哪个端点、请求体怎么写；会按请求地址自动识别",
+      "baseUrl": "请求地址",
+      "baseUrlHint": "填根地址后自动识别 API 格式；路径按所选格式自动追加",
+      "modelId": "模型 ID",
+      "modelIdPlaceholder": "例如 deepseek-chat",
+      "modelIdHint": "服务商文档里的模型标识，必填；同一个模型 ID 可以配多条（不同地址或密钥）",
+      "displayName": "模型显示名称",
+      "displayNamePlaceholder": "留空则显示模型 ID",
+      "displayNameHint": "只影响界面显示，但不能与已有模型重名",
+      "apiKey": "API 密钥",
+      "apiKeySaved": "已保存，留空则不修改",
+      "contextWindow": "上下文窗口",
+      "contextWindowHint": "留空则按模型名自动检测；支持 256K / 1M 写法",
+      "maxOutput": "最大输出",
+      "maxOutputHint": "留空则按模型名自动检测；单次回复最多产出多少 token",
+      "modalities": "输入模态",
+      "requiredTag": "（必选）",
+      "modalityHint": "图片能力会按模型名自动检测；PDF 仅 Anthropic / Responses 协议可承载。至少保留文本模态。",
+      "advanced": "高级设置",
+      "advancedHint": "思考强度 / 缓存 TTL / 思考档位 / 鉴权与请求定制 —— 不填走默认",
+      "reasoningEffort": "思考强度",
+      "reasoningEffortHint": "作为 reasoning_effort 下发",
+      "reasoningEffortRecommended": "留空 = 按推荐 {{level}} 下发（模型商没有查默认档位的接口）",
+      "thinkingBudget": "思考预算",
+      "thinkingBudgetPlaceholder": "留空 = 按思考强度档位",
+      "thinkingBudgetHint": "thinking.budget_tokens；会自动压到 max_tokens 以下",
+      "cacheTtl": "缓存 TTL",
+      "cacheTtlHint": "1h 写入溢价 2×；自动与 1h 都只在实测支持长 TTL 的端点生效，其余回落 5m",
+      "reasoningSummary": "思考摘要",
+      "reasoningSummaryHint": "仅 Responses 协议；摘要按输出 token 计费",
+      "nativeCompaction": "服务端压缩",
+      "nativeCompactionHint": "让服务商压缩历史，省掉一次全量摘要请求",
+      "authStyle": "鉴权方式",
+      "authStyleHint": "大多数服务商保持默认即可；Azure / Bedrock 必须选对应项",
+      "extraHeaders": "额外请求头",
+      "extraHeadersHint": "每行一个「名称: 值」，# 开头为注释。如 OpenRouter 的 HTTP-Referer",
+      "extraBody": "额外请求体",
+      "extraBodyHint": "JSON 对象，展开合并进请求体顶层。如 Qwen 的 {\"enable_thinking\": false}",
+      "models": "模型",
+      "addModel": "添加模型ID",
+      "fetchModels": "获取模型列表",
+      "fetching": "获取中…",
+      "fetchTitle": "选择要添加的模型",
+      "fetchHint": "勾选后才会加入上方模型列表。",
+      "fetchEmpty": "没有拉到任何模型。",
+      "fetchFailed": "获取模型列表失败：{{message}}",
+      "fetchAdded": "已在列表",
+      "fetchAdd": "加入选中（{{count}}）",
+      "modelSettings": "模型设置",
+      "modelSettingsDesc": "只影响这一个模型；端点、密钥与协议在上方统一配置。",
+      "modelsRequired": "至少添加一个模型。",
+      "contextDefault": "按模型默认"
+    },
+    "error": {
+      "providerNameRequired": "服务商名称不能为空",
+      "modelRequired": "模型 ID 不能为空",
+      "duplicateName": "显示名称「{{name}}」已经配置过了",
+      "baseUrlRequired": "请求地址不能为空",
+      "contextFormat": "上下文窗口格式不正确，例如 128k 或 1M",
+      "maxOutputFormat": "最大输出格式不正确，例如 32k",
+      "extraBodyObject": "额外请求体必须是 JSON 对象",
+      "extraBodyJson": "额外请求体不是合法 JSON：{{message}}",
+      "headerLine": "请求头格式不正确：{{line}}"
+    }
+  },
+  "hooks": {
+    "loading": "正在读取 Hooks 配置…",
+    "error": "读取 Hooks 配置失败：{{error}}",
+    "retry": "重试",
+    "saving": "正在重启 Agent 服务并应用 Hooks 设置…",
+    "import": {
+      "section": "导入 Claude Code Hooks",
+      "description": "读取 ~/.claude/settings.json 与工作区 .claude 配置；工作区配置默认不执行。",
+      "master": "启用 Hooks",
+      "masterHint": "加载并执行 Claude Code hook 配置；停用后只读展示，不执行任何脚本。",
+      "workspace": "包含工作区 .claude 配置",
+      "workspaceHint": "是否执行工作区 .claude/settings*.json 里的 hooks；关闭时只执行 ~/.claude 配置。",
+      "workspaceWarning": "工作区 hooks 来自当前仓库文件，可能被提交恶意命令。只在此仓库可信时开启。",
+      "disabledNote": "Hooks 已停用。打开上方开关后，命令才会执行。"
+    },
+    "configured": {
+      "section": "已配置的 Hooks",
+      "description": "只读摘要；编辑请打开对应配置文件。",
+      "empty": "当前没有配置任何 Claude Code hooks。",
+      "eventCount": "{{count}} 条命令",
+      "matcher": "匹配 {{matcher}}",
+      "timeout": "{{seconds}}s 超时",
+      "layer": {
+        "user": "用户",
+        "project": "工作区",
+        "local": "工作区本地"
+      },
+      "layerUnknown": "未知路径",
+      "excluded": "未执行",
+      "open": "打开编辑",
+      "missing": "文件不存在",
+      "fileCount": "{{count}} 条命令",
+      "missingToast": "文件不存在：{{path}}",
+      "openError": "无法打开文件：{{error}}",
+      "unsupported": "未桥接事件：{{events}}"
+    },
+    "runMode": {
+      "section": "Hooks 命令运行方式",
+      "description": {
+        "auto": "自动运行 hook 命令；PreToolUse 的 ask/deny 仍然生效。",
+        "ask": "每条 hook 命令在本会话首次运行时先询问；拒绝只跳过该条命令。"
+      },
+      "field": "运行方式",
+      "options": {
+        "auto": "自动运行",
+        "autoDesc": "不额外确认，按 hook 配置执行",
+        "ask": "每次询问",
+        "askDesc": "每会话每条命令确认一次"
+      }
+    },
+    "confirm": {
+      "title": "重启 Agent 服务？",
+      "message": "有回合正在运行，保存 Hooks 设置会中断它。",
+      "confirm": "保存并重启"
+    }
+  },
+  "dataImport": {
+    "title": "数据导入",
+    "desc": "从其他应用导入新增内容；不建立自动同步，也不改动来源应用的数据。",
+    "fromApps": "从应用导入",
+    "redetect": "重新检测",
+    "loading": "正在检测可导入的应用…",
+    "error": "检测失败：{{error}}",
+    "retry": "重试",
+    "app": {
+      "qoder": "Qoder CN IDE（Quest）",
+      "qoderintl": "Qoder (International)",
+      "workbuddy": "WorkBuddy",
+      "workbuddyai": "WorkBuddyAI",
+      "zcode": "ZCode",
+      "opencode": "OpenCode",
+      "dsh": "DeepSeek Harness",
+      "codex": "Codex"
+    },
+    "notDetected": "未检测到",
+    "selected": "已选择 {{count}} 项",
+    "import": "导入数据",
+    "importing": "导入中…",
+    "groups": {
+      "mcp": "MCP 连接器",
+      "memory": "记忆",
+      "skills": "Skills",
+      "tasks": "会话记录"
+    },
+    "groupEmpty": "无",
+    "result": {
+      "imported": "已导入 {{count}} 项",
+      "skipped": "已存在 {{count}} 项",
+      "failed": "{{count}} 项失败，点击查看",
+      "mcpReloaded": "MCP 连接器已更新并重连"
+    },
+    "progress": "导入中 {{done}}/{{total}}"
+  },
+  "learning": {
+    "title": "自我学习",
+    "desc": "每回合结束后，Agent 会把这次学到的东西沉淀成可复用的技能、项目经验和对你的工作习惯的理解。新条目不会立刻被信任：先进试用期，证明有用才转正，帮倒忙就自动退役。",
+    "toggleField": "从对话中学习",
+    "toggleFailed": "开关切换失败",
+    "budgetField": "今日调用",
+    "budgetValue": "{{date}} 已用 {{count}} 次",
+    "skillsTitle": "学到的技能",
+    "skillsDesc": "Agent 自己写的流程。按 SKILL.md 路径读取全文，靠名字和描述被召回。",
+    "skillsEmpty": "还没学到东西。某个流程成功且值得复用之后才会出现。",
+    "skillCount_one": "{{count}} 个技能",
+    "skillCount_other": "{{count}} 个技能",
+    "skillCount_few": "{{count}} 个技能",
+    "skillCount_many": "{{count}} 个技能",
+    "consolidate": "立即整理",
+    "consolidated": "已整理：更新 {{count}} 项",
+    "consolidatedEmpty": "没有可整理的内容",
+    "consolidateFailed": "整理失败",
+    "statsHint": "帮上忙 / 帮倒忙 —— 被召回的次数以及那次回合是否顺利",
+    "rollbackAria": "把 {{name}} 回滚到上一版",
+    "reactivateAria": "把 {{name}} 放回试用期",
+    "deleteAria": "删除 {{name}}",
+    "actionFailed": "操作未生效",
+    "guidelinesTitle": "项目经验",
+    "guidelinesDesc": "只在触发条件命中时才出现的规则 —— 命令、报错、关键词或文件模式。",
+    "guidelinesEmpty": "还没有项目经验。",
+    "profileTitle": "它对你的理解",
+    "profileDesc": "沟通风格、要求的严谨程度、给它的自主权。",
+    "profileEmpty": "还没有。这些要靠反复的证据慢慢积累。",
+    "status": {
+      "tentative": "试用期",
+      "active": "已转正",
+      "retired": "已退役"
+    },
+    "dimension": {
+      "communication": "沟通",
+      "rigor": "严谨",
+      "autonomy": "自主",
+      "coding_style": "编码风格",
+      "toolchain": "工具链",
+      "domain": "领域"
+    },
+    "loadFailed": "学习条目读取失败",
+    "clearField": "清除所有学到的",
+    "clearHint": "删除全部学到的技能、项目经验、用户特征与回合记录 —— 本项目与跨项目都清。不可撤销。",
+    "clearAction": "全部清除",
+    "clearConfirm": "确认清空",
+    "cleared": "已清空 {{scopes}} 个学习目录",
+    "clearedNothing": "没有可清除的内容",
+    "clearFailed": "清除失败"
+  },
+  "general": {
+    "viewTabs": {
+      "field": "视图切换",
+      "desc": "在主区域顶部显示「对话 / 轨迹」悬浮切换；新会话没有消息时不显示。"
+    },
+    "navPulse": {
+      "field": "浏览条随声音律动",
+      "desc": "对话浏览条跟随电脑正在播放的声音呼吸发光（Windows）。"
+    },
+    "section": "通用",
+    "desc": "日常行为偏好，修改后立即生效。",
+    "notify": {
+      "field": "系统通知",
+      "desc": "回合结束、需要确认或被中断且窗口不在前台时，弹系统通知（显示会话标题与回复摘要）。"
+    },
+    "promptSuggestions": {
+      "field": "输入建议",
+      "desc": "回复结束后预测你可能要发的下一句，按 Tab 填入输入框。",
+      "confirmTitle": "开启输入建议？",
+      "confirmHow": "每次回复结束后，会用当前模型额外发起一次请求，预测你接下来可能要发的话，显示在空输入框里。按 Tab 填入，不会自动发送。",
+      "confirmCost": "这会在每轮对话额外消耗 Token。请求会复用对话缓存，通常花费不多，但仍会计费。",
+      "enable": "开启"
+    },
+    "auxModel": {
+      "field": "辅助模型",
+      "desc": "标题生成、AI 审查、输入建议、记忆蒸馏、学习、压缩摘要、commit 信息、提示词美化等辅助任务改用这个模型，以节约成本；留空或该模型不可用时跟随主对话模型。",
+      "followMain": "跟随主模型",
+      "saveFailed": "保存辅助模型失败"
+    },
+    "providerFallback": {
+      "field": "供应商故障转移",
+      "desc": "主服务商超时、限流或服务端故障时，本回合自动切到其他已启用的服务商，最多切换 2 次。",
+      "toggleFailed": "保存供应商故障转移开关失败"
+    },
+    "defaultPermission": {
+      "field": "默认权限模式",
+      "desc": "新建对话时默认使用的工具执行权限；已有对话保留各自的选择。"
+    },
+    "interjectMode": {
+      "field": "插话方式",
+      "desc": "回复还在生成时发送消息的行为。",
+      "options": {
+        "queue": "排队",
+        "steer": "直接插话"
+      },
+      "descs": {
+        "queue": "消息进入队列，等当前回合结束后依次发送。",
+        "steer": "立即暂停当前回复，这条消息马上发送。"
+      }
+    },
+    "other": {
+      "section": "常规"
+    },
+    "announcement": {
+      "field": "公告",
+      "desc": "在标题栏显示官方公告（新版本与新模型动态）。"
+    }
+  },
+  "proxy": {
+    "title": "网络代理",
+    "desc": "网络异常时可切换连接方式，修改后立即生效。",
+    "mode": {
+      "direct": "直接连接",
+      "system": "跟随系统",
+      "manual": "手动配置"
+    },
+    "urlLabel": "代理地址",
+    "urlHint": "例如 http://127.0.0.1:7890；留空则仍然直连。",
+    "urlMissing": "还没填地址，请求暂时走直连。",
+    "failed": "代理设置未生效"
+  },
+  "rewind": {
+    "section": "会话回滚",
+    "enabled": {
+      "label": "文件快照",
+      "hint": "每个回合开始自动打点，写/改过的文件可随对话一起回滚。改后重启应用生效。"
+    },
+    "keep": {
+      "label": "保留快照数",
+      "hint": "每会话保留最近 N 个检查点的文件快照，更早的自动清理。"
+    },
+    "maxTotal": {
+      "label": "快照容量上限",
+      "hint": "单个会话的快照目录总大小上限，超出后从最旧的快照开始回收。"
+    }
+  },
+  "sandbox": {
+    "title": "沙箱",
+    "modeField": "沙箱模式",
+    "modeDesc": "控制 Agent 对文件系统的访问权限。",
+    "modeFull": "完全访问",
+    "modeFullDesc": "Agent 可以读写工作区外的文件。",
+    "modeWorkspace": "工作区写入",
+    "modeWorkspaceDesc": "命令只能写工作区与额外可写根。",
+    "deleteField": "文件删除确认",
+    "deleteDesc": "仅在工作区写入模式下生效，完全访问模式下默认跳过删除确认。",
+    "unsupported": "当前系统不是 Windows，命令沙箱不可用。",
+    "riskTitle": "切换到工作区写入？",
+    "riskDoes": "开启后会在工作区写入常驻 ACL 和 Low 完整性标签，并让 run_command 在受限令牌下运行。",
+    "riskDoesNot": "它不限制读取与网络，也不约束文件编辑工具；被拦的命令会单独询问是否在沙箱外重试一次。",
+    "riskUndo": "切回完全访问即可停止沙箱；工作区上的 ACL 会保留但不再被使用。",
+    "confirmEnable": "切换",
+    "cancel": "取消",
+    "enabled": "已切换到工作区写入（首次授权 {{ms}} ms）",
+    "saveFailed": "保存沙箱设置失败",
+    "loadFailed": "读取沙箱设置失败"
+  },
+  "dataLocation": {
+    "section": "本地数据",
+    "desc": "设置、会话记录和本地字体的存放位置。",
+    "field": "数据位置",
+    "open": "打开文件夹",
+    "change": "更改位置...",
+    "loading": "读取中…",
+    "confirmTitle": "更改数据位置？",
+    "confirmDesc": "将把当前数据复制到新位置并重启应用。原位置的数据会保留。",
+    "move": "迁移并重启",
+    "moving": "正在迁移…",
+    "restarting": "数据已迁移，正在重启应用…",
+    "errors": {
+      "same_path": "新位置与当前位置相同。",
+      "not_empty": "目标文件夹不是空的，请选择空文件夹。",
+      "failed": "更改数据位置失败。"
+    }
+  },
+  "approvals": {
+    "section": "审批规则",
+    "desc": "本项目内批准过并勾选「不再询问」的操作。撤销后下次会重新弹窗；文件类规则在文件改动后自动失效。",
+    "empty": "暂无项目级审批规则",
+    "clearAll": "全部清除",
+    "remove": "删除规则",
+    "cleared": "已清除本项目全部审批规则",
+    "clearConfirmTitle": "清除全部审批规则？",
+    "clearConfirmDesc": "之后这些操作会重新弹出审批。文件类规则在文件改动后本来就会自动失效。",
+    "kind": {
+      "tool": "工具",
+      "path": "文件",
+      "command-exact": "精确命令",
+      "command-prefix": "命令前缀"
+    },
+    "loading": "读取中…"
+  },
+  "storage": {
+    "device": "此设备",
+    "deviceDesc": "管理存储在此电脑上的聊天和工作树",
+    "used": "VeyraWorker 已占用 {{size}}",
+    "refresh": "刷新",
+    "barAria": "存储占用构成",
+    "categories": {
+      "chats": "聊天",
+      "subagents": "子智能体",
+      "archived": "已归档的聊天",
+      "worktrees": "工作树",
+      "other": "其他"
+    },
+    "clean": {
+      "title": "清理旧聊天",
+      "hint": "永久删除前，请先查看聊天及其子智能体",
+      "action": "查看",
+      "dialogTitle": "清理旧聊天",
+      "dialogDesc": "删除会永久移除会话文件及其子智能体；按创建时间从旧到新排列。",
+      "empty": "没有可清理的聊天",
+      "untitled": "未命名对话",
+      "delete": "删除",
+      "confirm": "确认删除",
+      "close": "关闭"
+    },
+    "worktrees": {
+      "title": "管理工作树",
+      "hint": "查看工作副本，并选择要保留的旧工作树数量",
+      "action": "管理"
+    },
+    "archived": {
+      "title": "已归档的聊天",
+      "hint": "恢复或删除单个已归档的聊天",
+      "action": "管理"
+    },
+    "transfer": "转移…",
+    "transferTitle": "转移全部数据？",
+    "transferDesc": "将把全部应用数据复制到新文件夹，成功后删除原位置的数据并重启应用。",
+    "transferConfirm": "转移并重启",
+    "transferBusy": "正在转移…",
+    "transferRestarting": "数据已转移，正在重启应用…",
+    "transferFailed": "转移数据失败。"
+  },
+  "connections": {
+    "section": "SSH 连接",
+    "desc": "管理远程服务器的 SSH 配置。密码不会保存，连接时在终端里输入。",
+    "create": "新建连接",
+    "empty": "还没有 SSH 连接",
+    "connect": "连接",
+    "test": "测试",
+    "testing": "测试中…",
+    "testSuccess": "连接成功",
+    "testFailed": "连接失败",
+    "testPassword": "密码方式无法自动测试，请直接连接后在终端输入密码",
+    "auth": {
+      "agent": "SSH Agent / 默认密钥",
+      "key": "指定私钥文件",
+      "password": "密码（连接时输入）"
+    },
+    "form": {
+      "titleNew": "新建 SSH 连接",
+      "titleEdit": "编辑 SSH 连接",
+      "name": "名称",
+      "namePlaceholder": "例如：生产服务器",
+      "host": "主机",
+      "hostPlaceholder": "example.com 或 192.168.1.10",
+      "port": "端口",
+      "username": "用户名",
+      "auth": "认证方式",
+      "privateKey": "私钥文件",
+      "chooseKey": "选择私钥",
+      "note": "密码不会保存；连接后在终端里按提示输入。",
+      "invalid": "请填写主机、用户名，并确认端口有效",
+      "keyRequired": "请选择私钥文件"
+    }
+  },
+  "usage": {
+    "section": "使用统计",
+    "badge": "应用用量",
+    "refresh": "刷新",
+    "loading": "统计中…",
+    "empty": "还没有用量记录",
+    "metrics": {
+      "total": "累计 Token 数",
+      "peak": "峰值 Token 数",
+      "longestChat": "最长聊天时长",
+      "currentStreak": "当前连续天数",
+      "maxStreak": "最长连续天数"
+    },
+    "units": {
+      "days": "天",
+      "hours": "小时",
+      "minutes": "分",
+      "tokens": "tokens"
+    },
+    "activity": {
+      "title": "Token 活动",
+      "daily": "每日",
+      "weekly": "每周",
+      "cumulative": "累计"
+    },
+    "range": {
+      "label": "时间范围",
+      "d7": "近 7 日",
+      "d30": "近 30 日"
+    },
+    "trend": {
+      "title": "每日 Token 趋势图"
+    },
+    "models": {
+      "title": "模型用量",
+      "other": "其他模型"
+    },
+    "unknownModel": "未知模型"
+  },
+  "webSearch": {
+    "section": "网页搜索与获取",
+    "desc": "搜索与抓取分别选择提供方；“自动”跟随当前模型的能力，不会擅自换到其他提供方。",
+    "search": {
+      "label": "搜索提供方",
+      "hint": "「凌汐云端」走账号内置的联网搜索，按积分计费；「关闭」后模型看不到 web_search 工具，网页抓取不受影响。"
+    },
+    "searchOptions": {
+      "auto": "自动（跟随当前模型）",
+      "providerNative": "服务商内置搜索",
+      "cloud": "凌汐云端",
+      "off": "关闭网页搜索"
+    },
+    "fetch": {
+      "label": "抓取提供方",
+      "hint": "「凌汐云端」由云端抓取并返回 Markdown，正文更干净、按积分计费；「本地」直接在本机请求目标网页。"
+    },
+    "fetchOptions": {
+      "auto": "自动（云端优先，其余本地）",
+      "local": "本地",
+      "cloud": "凌汐云端"
+    },
+    "originalQuestion": {
+      "label": "搜索附带原问题",
+      "hint": "把最近一条用户提问（最多 128 字符）随搜索请求一起发出去，结果通常更准。"
+    }
+  },
+  "agents": {
+    "section": "子 Agent",
+    "desc": "每个主 Agent 的子 Agent 名单、并行上限与提示词；新增的子 Agent 会写进对应架构图并默认连到主 Agent。",
+    "limit": {
+      "label": "并行数量"
+    },
+    "add": "添加子 Agent",
+    "addTitle": "添加子 Agent",
+    "editTitle": "编辑子 Agent 提示词",
+    "name": "名称",
+    "namePlaceholder": "例如：安全审查员",
+    "roleLabel": "角色",
+    "promptLabel": "提示词",
+    "promptHint": "留空恢复该角色的内置提示词。",
+    "added": "已添加，并连接到架构图的主 Agent",
+    "saved": "提示词已保存",
+    "editPrompt": "编辑提示词",
+    "customPrompt": "已自定义",
+    "loading": "加载中…",
+    "empty": "还没有子 Agent"
+  }
+}

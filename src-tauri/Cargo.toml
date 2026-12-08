@@ -1,0 +1,35 @@
+[package]
+name = "veyra-worker"
+version = "2.0.1"
+description = "VeyraWorker — Tauri 2 外壳 + Node agent server"
+authors = ["MEMZUAC"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "sync", "io-util"] }
+futures-util = "0.3"
+# native-tls 走 Windows SChannel，避免 ring 需要 mingw CRT 头文件
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "native-tls"] }
+anyhow = "1"
+dirs = "6"
+
+[features]
+default = []
+
+[profile.dev]
+incremental = true
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

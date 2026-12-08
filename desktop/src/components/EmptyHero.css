@@ -1,0 +1,66 @@
+/* 首页标语：打字机效果 */
+/*
+ * 关键：容器高度必须**固定**。
+ *
+ * 之前每次打字/删字都会改变文本宽度 → 换行位置变化 → 文本块高度在 1 行和
+ * 2 行之间来回跳 → 整块居中内容上下移动 → 底部输入框跟着一起位移。
+ * 表现就是「动画一停，输入框往上一跳」。
+ *
+ * 现在：用一个至少两行高的盒子，文字底部对齐，无论当前敲到几个字、占一行
+ * 还是两行，盒子高度不变，输入框就不会动。
+ */
+.mc-empty--hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end; /* 底部对齐：文字从下往上长，视觉更稳 */
+  /* 预留两行高度（字号随 clamp 变化，用 em 更贴合）。 */
+  min-height: calc(2 * 1.35em + 8px);
+  padding-bottom: 0;
+}
+
+.mc-empty__text--hero {
+  /* 不参与外部流式布局的尺寸计算：宽度/高度变化不影响父级 */
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  /* 保持两行高度，避免文本只有一行时父级被撑高/塌陷 */
+  min-height: calc(1.35em * 2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  /* 打字过程中文字在底部一行内逐字增长，不会上下跳 */
+  margin: 0;
+}
+
+/* 光标：一条细竖线，跟着打字节奏闪 */
+.mc-empty__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.75;
+  vertical-align: text-bottom;
+  animation: mc-caret-blink 1.05s steps(1) infinite;
+  /* 不参与文本选择，避免复制时带上 */
+  user-select: none;
+}
+
+@keyframes mc-caret-blink {
+  0%,
+  49% {
+    opacity: 0.75;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-empty__caret {
+    animation: none;
+    opacity: 0.6;
+  }
+}

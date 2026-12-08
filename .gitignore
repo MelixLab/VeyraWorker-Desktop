@@ -1,0 +1,75 @@
+# ---- 依赖与构建产物（绝不入仓库）----
+node_modules/
+.pnpm-store/
+dist/
+dist-ui/
+dist-electron/
+build/
+src-tauri/target/
+*.tsbuildinfo
+
+# ---- 打包与安装产物 ----
+*.exe
+*.msi
+*.msix
+*.nsis.zip
+installer-*.png
+!resources/installer-*.png
+
+# ---- 临时与一次性脚本 ----
+tmp-*
+*.tmp
+*.log
+*-out.txt
+cc.err
+cc.out
+ready.flag
+tsc-out.txt
+uwp-out.txt
+win-list.txt
+n25.txt
+chrom-nodes.json
+
+# 一次性调试脚本（保留 resources/ 下的驱动）
+scripts/*.ps1
+scripts/*.mjs
+scripts/*.cjs
+scripts/*.py
+scripts/*.exe
+!scripts/build-*.ps1
+
+# ---- 抓取来的上游参考源码（只在本机参考，不入仓库）----
+cua-src/
+cua-assets/
+
+# ---- 本地验证产物 ----
+*.png
+!resources/**/*.png
+!desktop/src/assets/**/*.png
+cursor-*.png
+frames/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 本地密钥与凭据（任何情况下都不提交）----
+*.pem
+*.pfx
+*.key
+auth.json
+cloud.json
+route.json
+
+# ---- 云端真实凭据（不进公开仓库，但会打包进安装包）----
+cloud-secrets.json
+host/cloud-config.mjs
+!cloud-config.example.mjs
+
+# 打包中间产物
+.deps-staging/
+release-deps/
+node.exe

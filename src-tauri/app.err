@@ -1,0 +1,3 @@
+agent server 就绪：http://127.0.0.1:58311
+[routes] provider baseUrl -> http://192.168.1.3:8787/v1
+[routes] 已热更新后端 provider 列表

@@ -1,0 +1,113 @@
+/*
+ * 设置页 = 左侧 SettingsNav 面板（占对话列表的槽位，mc-panel--conversations 提供宽度与底色）
+ *        + 右侧 SettingsBody（mc-panel--content 的唯一 flex 子项，自己滚动）。
+ */
+
+/* ---- 左侧分区导航（面板内层） ---- */
+.mc-settings__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 12px 16px;
+  overflow-y: auto;
+  /* 滚动条出现时不挤压内容：始终预留槽位（同添加模型弹窗） */
+  scrollbar-gutter: stable;
+}
+.mc-settings__heading {
+  margin: 0 0 10px;
+  padding: 0 10px;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+.mc-settings__navlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mc-settings__navdivider {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--border);
+}
+.mc-settings__navitem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-settings__navitem:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-settings__navitem[data-active="true"] {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+}
+.mc-settings__navitem > svg {
+  flex-shrink: 0;
+}
+/* 实验性分区的导航标记：小、压暗、不抢标签的视觉重量 */
+.mc-settings__navbeta {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  line-height: 15px;
+  color: var(--fg-subtlest);
+}
+.mc-settings__back {
+  margin-top: auto;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg-subtlest);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-settings__back:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* ---- 右侧内容（mc-panel--content 的子项） ---- */
+.mc-settings__body {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0; /* 关键：允许在 flex 列里收缩，超出部分交给 overflow-y 滚动而不是被裁掉 */
+  overflow-y: auto;
+  padding: 26px 32px 40px;
+  /* 有无滚动条都保留槽位：各设置页的居中内容列不会左右跳 */
+  scrollbar-gutter: stable both-edges;
+}
+.mc-settings__inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}

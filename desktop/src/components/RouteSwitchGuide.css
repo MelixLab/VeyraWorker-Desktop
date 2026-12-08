@@ -1,0 +1,105 @@
+/* 节点切换引导弹窗 */
+.mc-routeguide {
+  width: min(520px, 92vw);
+}
+
+.mc-routeguide__title {
+  margin: 0 0 10px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.mc-routeguide__lead {
+  margin: 0 0 14px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--fg-muted);
+}
+
+.mc-routeguide__nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.mc-routeguide__node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.mc-routeguide__nodename {
+  font-size: var(--fs-sm);
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.mc-routeguide__nodereason {
+  font-size: var(--fs-xs);
+  color: var(--warn, #d98b2b);
+  text-align: right;
+}
+
+.mc-routeguide__steps {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  font-size: var(--fs-sm);
+  line-height: 1.85;
+  color: var(--fg-muted);
+}
+
+.mc-routeguide__steps li::marker {
+  color: var(--fg-subtle);
+}
+
+.mc-routeguide__status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.mc-routeguide__status[data-kind="wait"] {
+  background: var(--surface);
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+}
+
+.mc-routeguide__status[data-kind="ok"] {
+  background: color-mix(in srgb, var(--ok, #2fa36b) 12%, transparent);
+  color: var(--ok, #2fa36b);
+  border: 1px solid color-mix(in srgb, var(--ok, #2fa36b) 32%, transparent);
+}
+
+.mc-routeguide__status[data-kind="warn"] {
+  background: color-mix(in srgb, var(--warn, #d98b2b) 12%, transparent);
+  color: var(--warn, #d98b2b);
+  border: 1px solid color-mix(in srgb, var(--warn, #d98b2b) 32%, transparent);
+}
+
+.mc-routeguide__spin {
+  animation: mc-routeguide-spin 1.1s linear infinite;
+}
+
+@keyframes mc-routeguide-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-routeguide__spin {
+    animation: none;
+  }
+}

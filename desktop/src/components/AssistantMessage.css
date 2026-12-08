@@ -1,0 +1,92 @@
+.mc-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+  /* 新消息落到时间线时淡入上浮（只在节点首次挂载时跑一次；流式期间不再重播，避免闪字） */
+  animation: mc-assistant-in 200ms var(--ease) backwards;
+}
+@keyframes mc-assistant-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    /* 保留 translateY(0) 会留下一个恒等 transform，形成新的 backdrop 根，
+       正文里的文件胶囊 / 代码块 backdrop-filter 就采不到壁纸了。 */
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-assistant {
+    animation: none;
+  }
+}
+.mc-assistant__pluginactions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mc-assistant__pluginactions:empty {
+  display: none;
+}
+.mc-assistant__body {
+  position: relative;
+  color: var(--fg);
+  font-size: var(--fs-base);
+}
+
+/* ---- 思考过程（主聊天与悬浮岛共用 ThinkingRow）：外观与工具行一致（复用 mc-toolrow），这里只保留正文排版 ---- */
+/* 思考正文：比工具结果的展开体更紧凑，上下留白收一收 */
+.mc-thinking__bodywrap {
+  padding-top: 0;
+  padding-bottom: 4px;
+}
+.mc-thinking__text {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--fg-subtlest);
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* 流式刷新时新内容淡入，避免逐字抖动 */
+  animation: mc-thinking-fade 240ms var(--ease);
+}
+
+/* 长思考：限制高度并底部渐隐，滚动时末尾不会硬切 */
+.mc-thinking__bodywrap {
+  max-height: 220px;
+  overflow-y: auto;
+  /* 上下两端都做渐隐：滚动时顶部句子淡出、底部新句子淡入，不再硬切 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 10%,
+    #000 82%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 10%,
+    #000 82%,
+    transparent 100%
+  );
+  scroll-behavior: smooth;
+}
+
+@keyframes mc-thinking-fade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-thinking__text {
+    animation: none;
+  }
+}

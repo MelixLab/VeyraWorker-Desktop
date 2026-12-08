@@ -1,0 +1,260 @@
+/*
+ * VeyraWorker design tokens — black / white / gray only, no blue.
+ * Dark-first. Values grounded in:
+ *   - Codex  codex-rs/tui/assets/inline_visualization/visualize.css
+ *   - ZCode  packages/ui/src/styles.css (.theme-zai-dark) + DESIGN.md
+ */
+
+/* ---- MiSans (小米兰亭 Pro 可变字重) ---- */
+@font-face {
+  font-family: "MiSans";
+  src:
+    local("MiSans"),
+    local("MiSans VF"),
+    local("MiSans Normal"),
+    url("../assets/fonts/MiSansVF.ttf") format("truetype-variations"),
+    url("../assets/fonts/MiSansVF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ---- canvas / surfaces: 纯中性黑（R=G=B），整体以黑为主，无冷色偏移 ---- */
+  --bg-chrome: #0a0a0a;       /* 标题栏 + 左侧按钮栏（连成一体） */
+  --bg-root: #0a0a0a;         /* 窗口底色，从面板间隙透出（== main.cjs backgroundColor） */
+  --bg: #0d0d0d;              /* 内容面板画布 */
+  --bg-panel: #131313;        /* 对话列表 / 检查器面板 */
+  --bg-elevated: #1e1e1e;     /* 弹窗 / 浮层 */
+
+  /* ---- foreground ---- */
+  --fg: #f5f5f5;                             /* primary text (neutral near-white) */
+  --fg-subtle: rgba(245 245 245 / 0.60);     /* secondary text */
+  --fg-subtlest: rgba(245 245 245 / 0.34);   /* tertiary / placeholder / disabled */
+  --fg-inverse: #0a0a0a;                     /* text on light fills */
+  --ink: #1a1a1a;                            /* neutral ink */
+
+  /* ---- cards & overlays: Codex formula = foreground 5% over background ---- */
+  --card: color-mix(in oklab, #ffffff 5%, var(--bg));
+  --card-hover: color-mix(in oklab, #ffffff 8%, var(--bg));
+  --overlay: color-mix(in oklab, #ffffff 7%, var(--bg));
+  --surface: rgba(255 255 255 / 0.05);
+  --surface-hover: rgba(255 255 255 / 0.10);
+
+  --line-soft: var(--border);
+  --bg-panel-soft: var(--card);
+  --text-secondary: var(--fg-subtle);
+  --text-tertiary: var(--fg-subtlest);
+  --accent-soft: color-mix(in oklab, var(--accent) 22%, transparent);
+
+  /* ---- user bubble / composer fill: background overlaid with white ---- */
+  --user-fill: color-mix(in oklab, #ffffff 12%, var(--bg));
+  --input-fill: color-mix(in oklab, #ffffff 6%, var(--bg));
+
+  /* ---- borders: semi-transparent white overlay ---- */
+  --border: rgba(255 255 255 / 0.10);
+  --border-strong: rgba(255 255 255 / 0.16);
+  --border-hover: rgba(255 255 255 / 0.16);
+
+  /* ---- brand = pure white (ZCode) ---- */
+  --brand: #ffffff;
+  --brand-fg: #0a0a0a;
+
+  /* ---- semantic colors: low saturation, small-area status only ---- */
+  --success: #9ab894;
+  /* 工具行完成勾号：取自参考截图 rgb(115 205 148)，比 --success 更亮 */
+  --success-strong: #73cd94;
+  --success-surface: rgba(154 184 148 / 0.14);
+  --warning: #ff8549;
+  --warning-surface: rgba(255 133 73 / 0.14);
+  --danger: #d98a86;
+  --danger-fg: #ffffff;
+  --danger-surface: rgba(217 138 134 / 0.14);
+
+  /* ---- diff 增删色：Git 面板与审阅 diff 的 +/−、行背景 ----
+     语义色（success/danger）刻意低饱和，只适合小面积状态点缀；
+     diff 需要一眼分辨增删，所以单独给一组更鲜艳的绿/红。 */
+  --diff-add: #45e08a;
+  --diff-add-surface: rgba(69 224 138 / 0.16);
+  --diff-del: #ff6b6b;
+  --diff-del-surface: rgba(255 107 107 / 0.16);
+  /* 窗口关闭按钮 hover：沿用 Windows 原生红（仅 hover 瞬间出现） */
+  --win-close-hover: #c42b1c;
+  --win-close-fg: #ffffff;
+
+  /* ---- 语法高亮（code-highlight.css 消费；hljs-* 类只做映射，颜色全在这里配） ----
+     品牌底色黑白灰：关键字紫 / 字符串绿 / 数字橙 / 函数青 / 类型黄 / 标签红，
+     变量与属性保持近前景的中性亮色（GitHub-dark 的做法），注释纯灰。 */
+  --code-tok-keyword: #c678dd;
+  --code-tok-string: #98c379;
+  --code-tok-number: #d19a66;
+  --code-tok-comment: #6e7681;
+  --code-tok-function: #56b6c2;
+  --code-tok-type: #e5c07b;
+  --code-tok-tag: #e06c75;
+  --code-tok-attr: #cccccc;
+
+  /*
+   * Codex 风蓝紫强调色 —— 只用在「思考强度」滑杆上。
+   * 蓝 #0c77ff 与紫罗兰渐变都是从参考图里直接取样的。
+   */
+  --accent: #0c77ff;
+  --accent-violet: #8a69fd;
+  --accent-gradient: linear-gradient(
+    90deg,
+    #1d2ed1 0%,
+    #303ce5 10%,
+    #6656ef 22%,
+    #8a69fd 36%,
+    #a16ffd 52%,
+    #8d4cfd 68%,
+    #6c3bf8 84%,
+    #6034f0 100%
+  );
+
+  --running: rgba(255 255 255 / 0.45);
+
+  /* ---- focus ring: white, never blue ---- */
+  --ring: rgba(255 255 255 / 0.55);
+  --ring-strong: rgba(255 255 255 / 0.80);
+
+  /* ---- radius scale（连续曲率圆角，整体加大一档） ---- */
+  --radius-xs: 10px;
+  --radius-sm: 13px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-2xl: 34px;
+  --radius-full: 9999px;
+
+  /* ---- shadows: restrained ---- */
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 0.50);
+  --shadow-md: 0 6px 24px -8px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 16px 48px -12px rgb(0 0 0 / 0.65);
+
+  /* ---- typography ---- */
+  /* --font-app / --font-code 由外观设置写入（界面 / 代码字体选择）；不设置时走各自回退栈 */
+  /* MiSans 只有 CJK + 拉丁；日语假名、韩语、西里尔、天城文（印地语）靠栈尾按字符回退。
+     注意别动下面三个 --fw-*：那是按 MiSans wght 轴（Regular=330）校准出来的 */
+  --font-sans: var(--font-app, "MiSans"), "PingFang SC", "Microsoft YaHei", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Malgun Gothic", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-code, ui-monospace), SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "MiSans", monospace;
+  --fw-normal: 380;
+  --fw-medium: 450;
+  --fw-semibold: 520;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-caption: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --lh-normal: 1.55;
+  --lh-tight: 1.30;
+
+  /* ---- layout ---- */
+  --rail-w: 64px;
+  --list-w: 300px;
+  --inspector-w: 360px;
+  /*
+   * 对话与输入框的最大宽度。
+   * 原来是 860px，宽屏下中间一大块空白，输入框显得局促。
+   * 放到 1500px 之后，1920 屏两边各留 ~210px 边距，读起来更舒展；
+   * 窄窗口由 min() 兜住，不会顶出视口。
+   */
+  --content-max: min(1500px, calc(100vw - var(--rail-w) - 80px));
+  /** 输入框主体的最小高度：单行输入时也不至于被压成一条 */
+  --composer-min-h: 100px;
+
+  /* ---- motion ---- */
+  --ease: cubic-bezier(0.2, 0, 0.2, 1);
+  --dur: 160ms;
+}
+
+/* Optional light theme (dark remains the primary). */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-chrome: #ececec;
+  --bg-root: #e6e6e6;
+  --bg: #f7f7f7;
+  --bg-panel: #ffffff;
+  --bg-elevated: #ffffff;
+
+  --fg: #141414;
+  --fg-subtle: rgba(20 20 20 / 0.62);
+  --fg-subtlest: rgba(20 20 20 / 0.40);
+  --fg-inverse: #ffffff;
+  --ink: #141414;
+
+  --card: color-mix(in oklab, #141414 5%, var(--bg));
+  --card-hover: color-mix(in oklab, #141414 8%, var(--bg));
+  --overlay: #ffffff;
+  --surface: rgba(20 20 20 / 0.04);
+  --surface-hover: rgba(20 20 20 / 0.07);
+
+  --line-soft: var(--border);
+  --bg-panel-soft: var(--card);
+  --text-secondary: var(--fg-subtle);
+  --text-tertiary: var(--fg-subtlest);
+  --accent-soft: color-mix(in oklab, var(--accent) 22%, transparent);
+
+  --user-fill: color-mix(in oklab, #141414 8%, var(--bg));
+  --input-fill: #ffffff;
+
+  --border: rgba(20 20 20 / 0.10);
+  --border-strong: rgba(20 20 20 / 0.16);
+  --border-hover: rgba(20 20 20 / 0.16);
+
+  --brand: #141414;
+  --brand-fg: #ffffff;
+
+  --success: #4f8556;
+  --success-strong: #3a9d63;
+  --success-surface: rgba(79 133 86 / 0.12);
+  --warning: #c96e20;
+  --warning-surface: rgba(201 110 32 / 0.12);
+  --danger: #b4544f;
+  --danger-fg: #ffffff;
+  --danger-surface: rgba(180 84 79 / 0.10);
+
+  /* diff 增删色（亮色下压暗一档保证对比度，仍明显比语义色鲜艳） */
+  --diff-add: #12a150;
+  --diff-add-surface: rgba(18 161 80 / 0.14);
+  --diff-del: #e02f2f;
+  --diff-del-surface: rgba(224 47 47 / 0.12);
+  --win-close-hover: #c42b1c;
+  --win-close-fg: #ffffff;
+
+  /* ---- 语法高亮（亮色：One Light 系，压暗保对比度） ---- */
+  --code-tok-keyword: #a626a4;
+  --code-tok-string: #50a14f;
+  --code-tok-number: #b76b01;
+  --code-tok-comment: #a0a1a7;
+  --code-tok-function: #0b8f8f;
+  --code-tok-type: #c18401;
+  --code-tok-tag: #e45649;
+  --code-tok-attr: #383a42;
+  --accent: #0c77ff;
+  --accent-violet: #8a69fd;
+  --accent-gradient: linear-gradient(
+    90deg,
+    #1d2ed1 0%,
+    #303ce5 10%,
+    #6656ef 22%,
+    #8a69fd 36%,
+    #a16ffd 52%,
+    #8d4cfd 68%,
+    #6c3bf8 84%,
+    #6034f0 100%
+  );
+  --running: rgba(20 20 20 / 0.40);
+
+  --ring: rgba(20 20 20 / 0.45);
+  --ring-strong: rgba(20 20 20 / 0.70);
+
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 0.10);
+  --shadow-md: 0 6px 24px -8px rgb(0 0 0 / 0.14);
+  --shadow-lg: 0 16px 48px -12px rgb(0 0 0 / 0.18);
+}

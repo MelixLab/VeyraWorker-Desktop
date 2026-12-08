@@ -1,0 +1,42 @@
+/* 时间线里的压缩分隔线：居中文字 + 两侧细线 */
+.mc-compaction {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 4px 0 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.mc-compaction__rule {
+  flex: 1 1 0;
+  height: 1px;
+  background: var(--line-soft);
+}
+
+.mc-compaction__text {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-compaction[data-active="true"] {
+  color: var(--accent);
+}
+/* 进行中的这条现在是底部唯一的指示（状态行让位），给一点呼吸表示在动 */
+.mc-compaction[data-active="true"] .mc-compaction__text {
+  animation: mc-compaction-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mc-compaction-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

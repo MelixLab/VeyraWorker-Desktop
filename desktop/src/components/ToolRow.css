@@ -1,0 +1,198 @@
+.mc-toolrow {
+  align-self: stretch;
+  min-width: 0;
+}
+.mc-toolrow__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  /* 负边距让图标与正文左缘对齐，hover 胶囊向左扩 8px 后正好包住内容 */
+  margin-left: -8px;
+  /* 行宽跟内容走：短行不再拉成整行 */
+  width: fit-content;
+  /* 但绝不能超过内容区一行：长命令 / 长 pattern 在行尾省略，不出横向滚动条 */
+  max-width: calc(100% + 8px);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+/* 悬停/聚焦整行一枚底色，图标与文字不再各自分段 */
+.mc-toolrow__head:hover,
+.mc-toolrow__head:focus-visible {
+  background: var(--surface);
+  outline: none;
+}
+.mc-toolrow[data-status="failed"] .mc-toolrow__head:hover,
+.mc-toolrow[data-status="failed"] .mc-toolrow__head:focus-visible {
+  background: var(--danger-surface);
+}
+/* 写入中 / 修改中：不可展开，也就不该有可点击的 hover 反馈 */
+.mc-toolrow[data-static="true"] .mc-toolrow__head,
+.mc-toolrow[data-static="true"] .mc-toolrow__head:hover {
+  background: none;
+  cursor: default;
+}
+.mc-toolrow__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--success-strong);
+}
+.mc-toolrow[data-status="running"] .mc-toolrow__icon {
+  color: var(--fg-subtlest);
+}
+.mc-toolrow[data-status="failed"] .mc-toolrow__icon {
+  color: var(--danger);
+}
+.mc-toolrow__spin {
+  animation: mc-toolrow-spin 1s linear infinite;
+}
+@keyframes mc-toolrow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mc-toolrow__label {
+  flex: none;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.mc-toolrow__chip {
+  /* 编辑次数 / 文件数这类信息原来太灰，提到接近正文的亮度 */
+  color: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 320px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  overflow: hidden;
+}
+.mc-toolrow__chiptext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-toolrow__meta {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.mc-toolrow__note {
+  color: var(--fg-subtle);
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtlest);
+  white-space: nowrap;
+}
+.mc-toolrow[data-status="failed"] .mc-toolrow__note {
+  color: var(--danger);
+}
+.mc-toolrow__dot {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtlest);
+}
+.mc-toolrow__detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 右侧常驻摘要：命令行/代码首行、结果计数等；占满剩余宽度，超出省略 */
+.mc-toolrow__preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-toolrow__chev {
+  flex: none;
+  color: var(--fg-subtlest);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.mc-toolrow__head:hover .mc-toolrow__chev,
+.mc-toolrow__head:focus-visible .mc-toolrow__chev,
+.mc-toolrow__chev[data-open="true"] {
+  opacity: 1;
+}
+.mc-toolrow__chev[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.mc-toolrow__collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur) var(--ease);
+}
+.mc-toolrow__collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.mc-toolrow__collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.mc-toolrow__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* 展开内容与标题文字左缘对齐：head 的 label 起点 = -8(margin) + 8(padding) + 16(icon) + 8(gap) = 24 */
+  padding: 2px 8px 10px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-toolrow__collapse {
+    transition: none;
+  }
+  .mc-toolrow__spin {
+    animation: none;
+  }
+}
+
+/* 写/改文件的增删行数：跟在内容后面，不再靠 margin 推到行尾 */
+.mc-toolrow__stats {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mc-toolrow__stats [data-kind="add"] {
+  color: var(--diff-add);
+}
+.mc-toolrow__stats [data-kind="del"] {
+  color: var(--diff-del);
+}
+
+/* 工具行里的截图：缩进对齐工具行文字，其余尺寸由 ShotGallery.css 统一负责 */
+.mc-toolrow__shots {
+  margin: 2px 0 8px 24px;
+}

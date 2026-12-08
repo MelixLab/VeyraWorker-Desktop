@@ -1,0 +1,96 @@
+.mc-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  /* 保留相对定位：插件槽里可能有绝对定位的内容 */
+  position: relative;
+  flex-shrink: 0;
+  /* 与左侧导航栏的按钮左缘对齐（rail 64px 宽 - 42px 按钮 = 两侧各 11px） */
+  padding-left: 20px;
+  /* 右侧不留白：让关闭按钮贴到窗口右上角，鼠标甩到角落就能点到 */
+  padding-right: 0;
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+
+.mc-titlebar__flower {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex: none;
+  }
+.mc-titlebar__name {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: var(--fw-normal, 380);
+  color: var(--fg);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.mc-titlebar__brand {
+  /* 左上角品牌区：高度撑满标题栏，花瓣图标垂直居中 */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 100%;
+  pointer-events: none;
+}
+/* 「VeyraWorker」字标，明暗各一份（均为 2217×377，已裁掉透明留白） */
+/* 插件贡献的标题栏动作：靠右、可点击（不参与窗口拖拽） */
+.mc-titlebar__plugins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 10px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* 窗口按钮：1:1 圆角矩形，撑满标题栏高度并贴死右上角（Windows 原生那样的可点区域） */
+.mc-titlebar__controls {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 0;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.mc-winbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px; /* 1:1 */
+  border: 0;
+  border-radius: 10px;
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+/* 圆角只影响外观，会把四角从命中区裁掉：窗口贴边时最右上角点不到关闭。
+   铺一层无圆角的透明伪元素，保住圆角视觉，同时把四角补回可点击区域。 */
+.mc-winbtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.mc-winbtn:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-winbtn--close:hover {
+  /* Windows 原生的关闭按钮 hover 红 */
+  background: var(--win-close-hover);
+  color: var(--win-close-fg);
+}

@@ -1,0 +1,647 @@
+/*
+ * 右侧面板（RightPanel）：页签栏 + 工具栏 + 常挂载内容区。
+ * 宽度/底圆角/背景由 .mc-panel--inspector 提供（AppShell.css）。
+ */
+
+.mc-rtp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---- 页签栏 ---- */
+.mc-rtp__tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  cursor: grab;
+  user-select: none;
+}
+.mc-rtp__tabs[data-dragging="true"],
+.mc-rtp__tabs[data-dragging="true"] .mc-rtp__tabmain,
+.mc-rtp__tabs[data-dragging="true"] .mc-rtp__tabclose,
+.mc-rtp__tabs[data-dragging="true"] .mc-rtp__tabadd {
+  cursor: grabbing;
+}
+.mc-rtp__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mc-rtp__tab {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  max-width: 150px;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-rtp__tab:hover {
+  background: var(--surface);
+}
+.mc-rtp__tab[data-active="true"] {
+  background: var(--surface-hover);
+}
+
+.mc-rtp__tabmain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 6px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.mc-rtp__tab[data-active="true"] .mc-rtp__tabmain {
+  color: var(--fg);
+}
+.mc-rtp__tabicon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-rtp__tabtitle {
+  min-width: 0;
+}
+
+.mc-rtp__tabclose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtlest);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-rtp__tab[data-active="true"] .mc-rtp__tabclose,
+.mc-rtp__tab:hover .mc-rtp__tabclose {
+  opacity: 1;
+}
+.mc-rtp__tabclose:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-rtp__tabadd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-rtp__tabadd:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* ---- 工具栏 ---- */
+.mc-rtp__toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 8px;
+  flex-shrink: 0;
+}
+
+.mc-rtp__navbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-rtp__navbtn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-rtp__navbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mc-rtp__address {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0 2px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+  transition: border-color var(--dur) var(--ease);
+}
+.mc-rtp__address::placeholder {
+  color: var(--fg-subtlest);
+}
+.mc-rtp__address:focus {
+  border-color: var(--border-hover);
+}
+/* 文本控件点击也会命中全局 :focus-visible（base.css 会把圆角改成 radius-xs），
+   这里必须把胶囊圆角按住，否则点击输入框会变成方角 */
+.mc-rtp__address:focus-visible {
+  outline: none;
+  border-radius: var(--radius-full);
+}
+
+/* ---- 内容区（页签常挂载） ---- */
+.mc-rtp__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.mc-rtp__tabbody {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  /* 同 .mc-stream：内容滚到底后不再把滚动传给外层面板 */
+  overscroll-behavior: contain;
+}
+.mc-rtp__tabbody[data-hidden="true"] {
+  display: none;
+}
+/* 子 Agent 自己管滚动：页签容器不再整块滚，头栏/插话框固定，只有消息流滚动 */
+.mc-rtp__tabbody[data-kind="subagent"] {
+  overflow: hidden;
+}
+
+.mc-rtp__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtlest);
+}
+.mc-rtp__placeholdericon {
+  display: inline-flex;
+  color: var(--fg-subtlest);
+}
+
+/* 内嵌浏览器页签 */
+.mc-rtp__webview {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+/* ---- 主页签：工具网格 + 会话信息 ---- */
+.mc-rtp__home {
+  padding: 12px;
+  /* 面板宽度可拖拽（最窄 240px）：卡片排版按容器宽度自适应，不跟随窗口宽度 */
+  container-type: inline-size;
+}
+
+.mc-rtp__section {
+  margin: 2px 0 8px;
+  padding: 0 2px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  color: var(--fg-subtlest);
+}
+.mc-rtp__section + .mc-rtp__grid + .mc-rtp__section {
+  margin-top: 20px;
+}
+
+.mc-rtp__grid {
+  display: grid;
+  /* 窄面板先堆成 1 列，宽了才并排：写死 1fr 1fr 会把卡片挤出面板（右边被裁） */
+  grid-template-columns: 1fr;
+  /* 卡片之间的缝隙收窄（原来 8px 显得松散） */
+  gap: 4px;
+}
+/* 容器宽度 ≥260px（面板 ≈284px）才并排两列；再窄就单列，不做三列 */
+@container (min-width: 260px) {
+  .mc-rtp__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.mc-rtp__cardwrap {
+  position: relative;
+  /* 允许卡片跟着网格轨道收窄（默认 min-width:auto 会顶出面板） */
+  min-width: 0;
+}
+
+.mc-rtp__card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  background: var(--card);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-rtp__card:hover {
+  background: var(--card-hover);
+}
+.mc-rtp__cardicon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-rtp__cardlabel {
+  flex: 1;
+  min-width: 0;
+}
+.mc-rtp__cardkbd {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+  white-space: nowrap;
+}
+/* 很窄时先收起快捷键（名字优先），否则两列卡片里标签会被压成「侧…」 */
+@container (max-width: 330px) {
+  .mc-rtp__cardkbd {
+    display: none;
+  }
+}
+
+/* 卡片「…」：悬停浮出 */
+.mc-rtp__cardmenu {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-rtp__cardwrap:hover .mc-rtp__cardmenu,
+.mc-rtp__cardmenu[data-open="true"],
+.mc-rtp__cardmenu:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.mc-rtp__cardmenu:hover,
+.mc-rtp__cardmenu[data-open="true"] {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+/* 有「…」的卡片给 kbd 留位，避免 hover 时把 kbd 顶出视野 */
+.mc-rtp__cardwrap .mc-rtp__card {
+  padding-right: 28px;
+}
+
+.mc-rtp__cmenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  box-shadow: var(--shadow-lg);
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+.mc-rtp__cmenuitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-rtp__cmenuitem:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.mc-rtp__cmenuitem:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 会话信息：统计卡片 + 命中率曲线 */
+.mc-rtp__session {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* 会话信息专用色调：默认跟随强调色，经典色下面整体改为黑白灰 */
+  --mc-stat-read: var(--accent);
+  --mc-stat-write: var(--accent-violet);
+  --mc-stat-uncached: color-mix(in oklab, var(--accent) 48%, var(--surface));
+  --mc-stat-output: color-mix(in oklab, var(--fg) 32%, transparent);
+  --mc-stat-unreported: color-mix(in oklab, var(--fg) 18%, transparent);
+}
+
+/* 经典色（中性画布）：环形/曲线/比例条一律灰阶，避免一块蓝色跳出来 */
+:root[data-palette="classic"] .mc-rtp__session,
+[data-palette="classic"] .mc-rtp__session {
+  --mc-stat-read: var(--fg);
+  --mc-stat-write: color-mix(in oklab, var(--fg) 55%, transparent);
+  --mc-stat-uncached: color-mix(in oklab, var(--fg) 35%, transparent);
+  --mc-stat-output: color-mix(in oklab, var(--fg) 18%, transparent);
+  --mc-stat-unreported: color-mix(in oklab, var(--fg) 10%, transparent);
+}
+
+.mc-rtp__stats {
+  display: grid;
+  /* 面板宽度可拖拽：窄时自动堆叠，宽时并排 */
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 6px;
+}
+
+.mc-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 11px;
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  background: var(--card);
+}
+
+.mc-stat__label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.02em;
+  color: var(--fg-subtlest);
+}
+
+.mc-stat--hero {
+  align-items: center;
+  text-align: center;
+}
+.mc-stat--hero .mc-stat__label {
+  align-self: flex-start;
+  text-align: left;
+}
+.mc-stat__ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+}
+.mc-stat__hint {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+}
+
+/* Token 构成：一根比例条 + 图例 */
+.mc-tokenbar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.mc-tokenbar__seg {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.mc-tokenbar__seg--read {
+  background: var(--mc-stat-read);
+}
+.mc-tokenbar__seg--uncached {
+  background: var(--mc-stat-uncached);
+}
+.mc-tokenbar__seg--write {
+  background: var(--mc-stat-write);
+}
+.mc-tokenbar__seg--output {
+  background: var(--mc-stat-output);
+}
+.mc-tokenbar__seg--unreported {
+  background: var(--mc-stat-unreported);
+}
+
+.mc-tokenlegend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mc-tokenlegend__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+.mc-tokenlegend__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.mc-tokenlegend__dot--read {
+  background: var(--mc-stat-read);
+}
+.mc-tokenlegend__dot--uncached {
+  background: var(--mc-stat-uncached);
+}
+.mc-tokenlegend__dot--write {
+  background: var(--mc-stat-write);
+}
+.mc-tokenlegend__dot--output {
+  background: var(--mc-stat-output);
+}
+.mc-tokenlegend__dot--unreported {
+  background: var(--mc-stat-unreported);
+}
+.mc-tokenlegend__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-tokenlegend__value {
+  flex-shrink: 0;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 最近回合命中率曲线 */
+.mc-chartcard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 11px 4px;
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  background: var(--card);
+}
+.mc-chartcard__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mc-chartcard__title {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.02em;
+  color: var(--fg-subtlest);
+}
+.mc-chartcard__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 实时指示：曲线随每次模型调用更新，呼吸点提示它是活的 */
+.mc-chartcard__live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mc-stat-read);
+  animation: mc-pulse 1.8s var(--ease) infinite;
+}
+.mc-curve {
+  width: 100%;
+  min-width: 0;
+}
+.mc-chartcard__empty {
+  margin: 0;
+  padding: 26px 0 30px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+}
+
+/* 会话详情 + 本回合性能 */
+.mc-stat--details {
+  gap: 10px;
+}
+.mc-detailrows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-detailrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+.mc-detailrow__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  width: 72px;
+  color: var(--fg-subtlest);
+  white-space: nowrap;
+}
+.mc-detailrow__value {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-subtle);
+  text-align: right;
+}
+.mc-detailrow__value--mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+.mc-detailstats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+.mc-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.mc-mini__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+  white-space: nowrap;
+}
+.mc-mini__value {
+  font-size: var(--fs-caption);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}

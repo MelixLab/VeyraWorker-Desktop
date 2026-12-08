@@ -1,0 +1,905 @@
+{
+  "language": {
+    "section": "言語",
+    "title": "表示言語",
+    "description": "VeyraWorker のインターフェース表示言語を選択します。再起動なしで即時に反映されます。",
+    "system": "システムに従う"
+  },
+  "speech": {
+    "section": "語り口",
+    "field": "返信の語り口",
+    "desc": "AI の返信の口調スタイルを選択します。変更はすぐに反映されます。",
+    "options": {
+      "normal": "通常",
+      "tafei": "永雏塔菲",
+      "dazui": "大嘴"
+    }
+  },
+  "progressPill": {
+    "field": "入力欄上の情報ピル",
+    "desc": "入力欄上の情報カプセルを閉じるタイミング：コミット後、またはターン終了後。",
+    "options": {
+      "commit": "コミット後に消す",
+      "turn-end": "会話終了後に消す"
+    }
+  },
+  "nav": {
+    "heading": "設定",
+    "ariaLabel": "設定の区分",
+    "back": "チャットに戻る"
+  },
+  "sections": {
+    "general": "一般",
+    "appearance": "外観",
+    "shortcuts": "ショートカット",
+    "models": "モデル",
+    "memory": "メモリ",
+    "archive": "アーカイブ",
+    "about": "情報",
+    "island": "AI 悬浮岛",
+    "projects": "プロジェクト",
+    "hooks": "Hooks",
+    "dataImport": "データインポート",
+    "rules": "ルール",
+    "worktree": "Worktrees",
+    "learning": "自己学習",
+    "rewind": "セッション巻き戻し",
+    "sandbox": "サンドボックス",
+    "approvals": "承認ルール",
+    "storage": "ストレージ",
+    "connections": "接続",
+    "usage": "使用統計",
+    "webSearch": "ウェブ検索",
+    "agents": "サブエージェント"
+  },
+  "close": {
+    "section": "ウィンドウを閉じるときの動作",
+    "field": "ウィンドウを閉じるとき",
+    "desc": "メインウィンドウを閉じたときの動作：毎回確認、システムトレイに隠してバックグラウンドで継続、または終了。",
+    "options": {
+      "ask": "毎回確認",
+      "tray": "トレイに隠す",
+      "quit": "すぐ終了"
+    }
+  },
+  "update": {
+    "section": "更新",
+    "field": "更新をバックグラウンドで取得",
+    "desc": "新しいバージョンが見つかるとバックグラウンドで自動ダウンロードし、完了するとサイドバー左下に再起動ボタンが表示され、クリックでインストールできます。"
+  },
+  "appearance": {
+    "themeSection": "テーマ",
+    "themeField": "外観テーマ",
+    "themeDesc": "「システムに従う」は Windows のライト / ダーク設定にリアルタイムで追従します。切り替えは即時反映され、再起動は不要です。",
+    "paletteSection": "カラーパレット",
+    "paletteDesc": "アクセント色とキャンバスの色味を選びます。ライト／ダークは個別に調整されているため、モードを切り替えると自動でなじみます。",
+    "backgroundSection": "カスタム背景",
+    "backgroundDesc": "画像や動画をすべてのパネルの下に敷く背景として使えます。複数まとめて読み込め、「画像 / 動画」タブで切り替え、スライドショーをオンにすると順番に切り替わります。動画はミュートで再生され、「パネルの不透明度」を下げるほど背景が透けますが文字は読みにくくなります。",
+    "backgroundEnable": "カスタム背景",
+    "backgroundImage": "画像",
+    "backgroundVideo": "動画",
+    "backgroundAdd": "読み込み…",
+    "backgroundRemove": "削除",
+    "backgroundEmpty": "このタブにはまだ背景がありません。「読み込み」から追加してください",
+    "backgroundCount": "{{count}} 枚",
+    "backgroundCarousel": "スライドショー",
+    "backgroundSound": "動画の音声",
+    "backgroundInterval": "切り替え間隔",
+    "backgroundSeconds": "{{count}} 秒",
+    "backgroundMinutes": "{{count}} 分",
+    "backgroundOpacity": "背景の不透明度",
+    "backgroundBrightness": "明るさ",
+    "backgroundBlur": "ぼかし",
+    "backgroundPanel": "パネルの不透明度",
+    "palette": {
+      "classic": "クラシック",
+      "lava": "ラバオレンジ",
+      "bee": "ビーイエロー",
+      "mint": "ミントグリーン",
+      "parchment": "パーチメント",
+      "harmony": "ハーモニーブルー"
+    },
+    "theme": {
+      "system": "システムに従う",
+      "light": "ライト",
+      "dark": "ダーク"
+    },
+    "fontSection": "フォント",
+    "fontDesc": "「画面フォント」はチャットやサイドバーなどの UI テキストに、「コードフォント」はコードブロックや diff などの等幅テキストに適用されます。システムフォントを選ぶか、ローカルのフォントファイル（ttf / otf / woff / woff2）をインポートできます。切り替えは即時反映されます。",
+    "importField": "フォントのインポート",
+    "importButton": "フォントをインポート…",
+    "uiFont": "画面フォント",
+    "codeFont": "コードフォント",
+    "defaultFont": "既定",
+    "fontsLoading": "システムフォントを読み込み中…クリックで再試行",
+    "imported": "{{name}}（インポート済み）"
+  },
+  "shortcuts": {
+    "title": "ショートカット",
+    "description": "キーボードショートカット一覧。",
+    "ctrlHint": "macOS では ⌘ が Ctrl の代わりに使えます",
+    "items": {
+      "search": "会話全文検索",
+      "quickOpen": "ファイルをクイックオープン",
+      "sideChat": "サイドチャット",
+      "terminal": "ターミナル",
+      "send": "メッセージを送信",
+      "commit": "Git の変更をコミット"
+    }
+  },
+  "memory": {
+    "scope": {
+      "user": "個人メモリ",
+      "project": "プロジェクトメモリ"
+    },
+    "descUser": "ワークスペースをまたいで保持される長期メモリです。あなたの好み、よく使うワークフロー、経験を ~/.veyraworker/memory/ に保存し、新しいチャットの開始時にインデックスを自動で注入します。AI はメモリツールを使って必要に応じて読み書きします。",
+    "descProject": "現在のワークスペース専用のメモリです。プロジェクトの .veyraworker/memory/ に保存され、git には入りません。",
+    "descProjectNamed": "現在のワークスペース（{{workspace}}）専用のメモリです。プロジェクトの .veyraworker/memory/ に保存され、git には入りません。",
+    "count_one": "メモリ {{count}} 件",
+    "count_other": "メモリ {{count}} 件",
+    "count_few": "メモリ {{count}} 件",
+    "count_many": "メモリ {{count}} 件",
+    "create": "新規メモリ",
+    "empty": "まだメモリがありません。チャットで AI が長く覚えておく価値のあることを学べば自動で保存されます。ここで手動で作ることもできます。",
+    "clickToEdit": "クリックして編集",
+    "noDescription": "（説明なし）",
+    "deleteAria": "{{name}}を削除",
+    "confirmDeleteAria": "{{name}}の削除を確定",
+    "editTitle": "{{scope}}を編集 · {{name}}",
+    "createTitle": "{{scope}}を新規作成",
+    "editorDesc": "Markdown の本文を編集します。frontmatter の description は MEMORY.md のインデックスに取り込まれ、新しいチャットから有効になります。",
+    "name": "名前",
+    "namePlaceholder": "kebab-case、例：docker-cli",
+    "nameHint": "<名前>.md として保存されます",
+    "nameRule": "名前は小文字の kebab-case（英数字とハイフン）で、最長 64 文字です",
+    "saved": "{{scope}}の「{{name}}」を保存しました",
+    "deleted": "{{scope}}の「{{name}}」を削除しました",
+    "loadFailed": "メモリを読み込めませんでした",
+    "readFailed": "メモリを取得できませんでした",
+    "saveFailed": "メモリを保存できませんでした",
+    "deleteFailed": "メモリを削除できませんでした",
+    "toggleTitle": "自動メモリー蒸留",
+    "toggleDesc": "各ターン終了後、軽量なバックグラウンド要求で新しい会話を振り返り、長期的に覚える価値のあること（好み、訂正、プロジェクトの決定）を自動的にメモリーに保存します。オフにすると、手動作成と AI 自身のメモリーツールによる書き込みのみが残ります。",
+    "toggleField": "ターン終了後に自動蒸留",
+    "toggleFailed": "設定の保存に失敗しました",
+    "clearAction": "すべて削除",
+    "clearConfirm": "すべて削除しますか？",
+    "clearDone": "すべてのメモリを削除しました",
+    "clearFailed": "メモリを消去できませんでした"
+  },
+  "archive": {
+    "section": "アーカイブ",
+    "desc": "アーカイブしたチャットは一覧に表示されず、いつでも復元できます。アーカイブするには、一覧のチャットにマウスを合わせ、右側のアーカイブアイコンをクリックします。 削除すると会話記録そのものが消え、元に戻せません。",
+    "empty": "アーカイブされたチャットはありません",
+    "item": "チャット · {{when}}",
+    "unknownTime": "日時不明",
+    "deleteAll": "すべて削除",
+    "confirmDeleteAll": "すべて削除しますか？",
+    "deleteAria": "{{name}} を完全に削除",
+    "confirmDeleteAria": "{{name}} を完全に削除"
+  },
+  "about": {
+    "loading": "バージョン情報を読み込んでいます…",
+    "version": "バージョン",
+    "newVersion": "新バージョンがあります",
+    "checking": "確認中…",
+    "check": "バージョン確認",
+    "author": "作者",
+    "repo": "オープンソースリポジトリ",
+    "openInBrowser": "ブラウザーで開く",
+    "upToDate": "すでに最新バージョンです",
+    "checkFailed": "バージョン確認に失敗しました：{{error}}",
+    "license": "ライセンス",
+    "basedOn": "ベースプロジェクト",
+    "legalNotice": "VeyraWorker は VeyraWorker の派生作品であり、GNU General Public License v3.0 以降（GPL-3.0-or-later）で配布されます。元プロジェクトの著作権は MuLiuSaMa に帰属します。本プロジェクトの改変も同じライセンスで公開されます。",
+    "architecture": "AI モデルが動かすデスクトップエージェント。"
+  },
+  "confirm": {
+    "deleteTitle": "削除しますか？",
+    "deleteMessage": "「{{name}}」は完全に削除されます。",
+    "clearTitle": "すべて削除しますか？",
+    "clearMessage": "すべての記録が削除され、元に戻せません。"
+  },
+  "actions": {
+    "add": "追加",
+    "cancel": "キャンセル",
+    "confirmDelete": "削除を確認",
+    "delete": "削除",
+    "edit": "編集",
+    "restore": "復元",
+    "save": "保存",
+    "saving": "保存中…"
+  },
+  "projects": {
+    "desc": "追加したワークスペースを管理します。プロジェクトを追加するとそのフォルダで新しいチャットが始まります。削除しても一覧から隠れるだけで、チャットとファイルは残ります。",
+    "add": "プロジェクトを追加",
+    "empty": "ワークスペースはまだ追加されていません。",
+    "removeTitle": "プロジェクトを削除",
+    "removeMessage": "「{{name}}」を削除しますか？一覧から隠れるだけで、チャットとファイルは削除されません。",
+    "removeConfirm": "削除",
+    "batchManage": "一括管理",
+    "batchCancel": "キャンセル",
+    "batchRemove": "選択項目を削除",
+    "batchRemoveCount": "選択項目を削除 · {{count}}",
+    "batchSelectAll": "すべて選択",
+    "batchSelected": "{{count}} 件選択中",
+    "batchRemoveTitle": "選択したプロジェクトを削除",
+    "batchRemoveMessage": "選択した {{count}} 個のプロジェクトを削除しますか？リストから隠れるだけで、チャットとファイルは残ります。",
+    "batchActiveHint": "現在のプロジェクトは削除できません"
+  },
+  "models": {
+    "section": "モデル",
+    "desc": "ここでモデルプロバイダーを追加し、使うモデル名を入力します。",
+    "count_one": "設定済みのモデル {{count}} 件",
+    "count_other": "設定済みのモデル {{count}} 件",
+    "count_few": "設定済みのモデル {{count}} 件",
+    "count_many": "設定済みのモデル {{count}} 件",
+    "add": "モデルを追加",
+    "empty": "まだモデルが設定されていません。「モデルを追加」から始めましょう。",
+    "managedBadge": "magpie により管理",
+    "managedHint": "これらのモデルは magpie から提供されます。magpie の接続・切断後は VeyraWorker を再起動すると反映されます。有効状態と推論強度は保持されます。",
+    "deleteTitle": "プロバイダーを削除",
+    "deleteMessage": "「{{name}}」を削除しますか？削除後、再度設定しないと使用できません。",
+    "deleteGroupAria": "プロバイダー {{name}} を削除",
+    "deleteGroupTitle": "プロバイダーを削除",
+    "deleteGroupMessage": "「{{name}}」とその {{count}} 個のモデルを削除しますか？削除後、再度設定しないと使用できません。",
+    "restartTitle": "保存するとローカルサービスが再起動します",
+    "restartMessage": "モデルの変更を反映するにはローカル agent サービスの再起動が必要で、実行中のターンは中断されます。保存しますか？",
+    "restartConfirm": "保存する",
+    "editGroup": "プロバイダーを編集",
+    "colModel": "モデル",
+    "colProvider": "プロバイダー",
+    "colActions": "操作",
+    "active": "現在",
+    "enableAria": "{{name}}を有効にする",
+    "levels": "推論レベル",
+    "levelRemoveAria": "{{level}}を削除",
+    "levelRemoveTitle": "このレベルを削除",
+    "levelsAuto": "空欄ならモデル名から自動判定します（現在 {{levels}}）",
+    "levelsManual": "手動で指定しています。すべてのレベルを空にすると、モデル名からの自動判定に戻ります。",
+    "modalityOptions": {
+      "text": "テキスト",
+      "image": "画像",
+      "pdf": "PDF"
+    },
+    "ttlOptions": {
+      "fiveMinutes": "5 分（既定）",
+      "auto": "自動（チャットの進行に合わせて）",
+      "oneHour": "1 時間（Anthropic の長期 TTL）"
+    },
+    "summaryOptions": {
+      "none": "送らない（トークン節約）",
+      "auto": "自動",
+      "concise": "簡潔",
+      "detailed": "詳細"
+    },
+    "compactionOptions": {
+      "auto": "自動（公式エンドポイントで有効）",
+      "on": "常にオン（互換ゲートウェイ）",
+      "off": "オフ（ローカルの要約のみ）"
+    },
+    "authOptions": {
+      "protocolDefault": "プロトコルの既定（Anthropic x-api-key / OpenAI Bearer）",
+      "bearer": "Authorization: Bearer",
+      "azureKey": "api-key ヘッダー（Azure OpenAI）",
+      "bedrockKey": "Bedrock-API-Key（Amazon Bedrock）",
+      "none": "認証ヘッダーを送らない（ローカル推論 / ヘッダー側で指定）"
+    },
+    "picker": {
+      "title": "モデルプロバイダーを追加",
+      "desc": "プロバイダーを選択したら、使うモデル名を入力してください。API 形式は後からいつでも切り替えできます。見つからない場合は「カスタムプロバイダー」でエンドポイントを手入力してください。",
+      "search": "検索",
+      "searchPlaceholder": "名前または id で検索（例：deepseek）",
+      "custom": "カスタムプロバイダー",
+      "customMeta": "エンドポイントとキーを手入力",
+      "needEndpoint": "エンドポイントの入力が必要",
+      "noMatch": "一致するプロバイダーがありません。「カスタムプロバイダー」をお試しください"
+    },
+    "form": {
+      "addTitle": "モデルを追加 · {{name}}",
+      "editTitle": "モデルを編集",
+      "desc": "プロバイダーは選択済みなので、モデル自体の設定を入力してください。API キーはこのマシン上にのみ保存されます（Windows の資格情報で暗号化）。",
+      "customProviderName": "カスタムプロバイダー",
+      "providerName": "プロバイダー名",
+      "providerNamePlaceholder": "例：My Provider",
+      "providerNameHint": "モデル一覧のプロバイダー列に表示されます",
+      "provider": "プロバイダー",
+      "apiFormat": "API 形式",
+      "apiFormatAuto": "リクエスト URL から自動判別しました。手動で選ぶと自動判別は止まります",
+      "apiFormatDesc": "どのエンドポイントに、どんなリクエストボディで送信するかを決めます。リクエスト URL から自動判別されます",
+      "baseUrl": "リクエスト URL",
+      "baseUrlHint": "ルート URL を入力すると API 形式を自動判別し、パスは選んだ形式に応じて補完されます",
+      "modelId": "モデル ID",
+      "modelIdPlaceholder": "例：deepseek-chat",
+      "modelIdHint": "プロバイダーのドキュメントに記載されたモデル識別子で、必須です。同じモデル ID を複数設定することもできます（URL やキーを変える）。",
+      "displayName": "モデルの表示名",
+      "displayNamePlaceholder": "空欄ならモデル ID を表示",
+      "displayNameHint": "画面の表示のみに影響します。既存のモデルと同じ名前にはできません",
+      "apiKey": "API キー",
+      "apiKeySaved": "保存済み — 空欄のままなら変更しません",
+      "contextWindow": "コンテキストウィンドウ",
+      "contextWindowHint": "空欄ならモデル名から自動判定します。256K / 1M の表記に対応",
+      "maxOutput": "最大出力",
+      "maxOutputHint": "空欄ならモデル名から自動判定します。1 回の返答で生成できるトークン数",
+      "modalities": "入力モダリティ",
+      "requiredTag": "（必須）",
+      "modalityHint": "画像対応はモデル名から自動判定します。PDF は Anthropic / Responses プロトコルでのみ扱えます。テキストモダリティは必ず残してください。",
+      "advanced": "高度な設定",
+      "advancedHint": "推論強度 / キャッシュ TTL / 推論レベル / 認証とリクエストのカスタマイズ — 未設定なら既定",
+      "reasoningEffort": "推論強度",
+      "reasoningEffortHint": "reasoning_effort として送信されます",
+      "reasoningEffortRecommended": "空欄 = {{level}} を送信（既定の思考強度を返す API はありません）",
+      "thinkingBudget": "思考予算",
+      "thinkingBudgetPlaceholder": "空欄 = 推論強度のレベルに従う",
+      "thinkingBudgetHint": "thinking.budget_tokens。max_tokens を超えないよう自動的に調整されます",
+      "cacheTtl": "キャッシュ TTL",
+      "cacheTtlHint": "1h の書き込みは 2 倍の料金です。自動と 1h は、長期 TTL に対応していることを実測で確認したエンドポイントでのみ有効になり、それ以外は 5m に戻ります",
+      "reasoningSummary": "思考の要約",
+      "reasoningSummaryHint": "Responses プロトコルのみ。要約は出力トークンとして課金されます",
+      "nativeCompaction": "サーバー側の圧縮",
+      "nativeCompactionHint": "プロバイダーに履歴を圧縮させ、全文要約のリクエストを 1 回分節約します",
+      "authStyle": "認証方式",
+      "authStyleHint": "多くのプロバイダーは既定のままで構いません。Azure / Bedrock はそれぞれの項目を選んでください",
+      "extraHeaders": "追加のリクエストヘッダー",
+      "extraHeadersHint": "1 行に「名前: 値」を 1 つ。# で始まる行はコメントです。例：OpenRouter の HTTP-Referer",
+      "extraBody": "追加のリクエストボディ",
+      "extraBodyHint": "JSON オブジェクトをリクエストボディの最上位にマージします。例：Qwen の {\"enable_thinking\": false}",
+      "models": "モデル",
+      "addModel": "モデル ID を追加",
+      "fetchModels": "モデル一覧を取得",
+      "fetching": "取得中…",
+      "fetchTitle": "追加するモデルを選択",
+      "fetchHint": "チェックしたモデルだけが上の一覧に追加されます。",
+      "fetchEmpty": "モデルを取得できませんでした。",
+      "fetchFailed": "モデル一覧の取得に失敗しました：{{message}}",
+      "fetchAdded": "追加済み",
+      "fetchAdd": "選択を追加（{{count}}）",
+      "modelSettings": "モデル設定",
+      "modelSettingsDesc": "このモデルだけに適用されます。エンドポイント・キー・プロトコルは上部で設定します。",
+      "modelsRequired": "モデルを 1 つ以上追加してください。",
+      "contextDefault": "モデルの既定値"
+    },
+    "error": {
+      "providerNameRequired": "プロバイダー名を入力してください",
+      "modelRequired": "モデル ID を入力してください",
+      "duplicateName": "表示名「{{name}}」はすでに設定されています",
+      "baseUrlRequired": "リクエスト URL を入力してください",
+      "contextFormat": "コンテキストウィンドウの入力が正しくありません（例：128k または 1M）",
+      "maxOutputFormat": "最大出力の入力が正しくありません（例：32k）",
+      "extraBodyObject": "追加のリクエストボディは JSON オブジェクトにしてください",
+      "extraBodyJson": "追加のリクエストボディが有効な JSON ではありません：{{message}}",
+      "headerLine": "ヘッダーの形式が正しくありません：{{line}}"
+    }
+  },
+  "island": {
+    "section": "AI 悬浮岛",
+    "field": "启用悬浮岛",
+    "desc": "画面の上部中央にすべての実行中セッションの状態カプセルを表示します。ホバーでチャット小窓に展開し、そのまま入力や停止ができます。",
+    "model": {
+      "field": "アイランドのモデル",
+      "desc": "フローティングアイランドからメッセージを送ると、対象セッションはまずこのモデルに切り替わります（次のターンから適用。生成中のターンには影響せず、メインウィンドウでのモデル切り替えが優先されます）。未設定または利用不可の場合はセッションの現在のモデルに従います。",
+      "followMain": "セッションのモデルに従う",
+      "saveFailed": "アイランドのモデルを保存できませんでした"
+    }
+  },
+  "hooks": {
+    "loading": "Hooks 設定を読み込み中…",
+    "error": "Hooks 設定の読み込みに失敗しました：{{error}}",
+    "retry": "再試行",
+    "saving": "Agent サービスを再起動して Hooks 設定を適用しています…",
+    "import": {
+      "section": "Claude Code Hooks をインポート",
+      "description": "~/.claude/settings.json とワークスペースの .claude 設定を読み込みます。ワークスペース設定は既定では実行しません。",
+      "master": "Hooks を有効化",
+      "masterHint": "Claude Code の hook 設定を読み込んで実行します。無効時は参照のみ表示し、スクリプトは実行しません。",
+      "workspace": "ワークスペースの .claude 設定を含める",
+      "workspaceHint": "ワークスペースの .claude/settings*.json 内の hooks を実行するか。オフの場合は ~/.claude の設定のみ実行します。",
+      "workspaceWarning": "ワークスペースの hooks はリポジトリ内のファイル由来で、悪意あるコマンドが含まれる可能性があります。信頼できるリポジトリでのみ有効にしてください。",
+      "disabledNote": "Hooks は無効です。上のスイッチをオンにするとコマンドが実行されます。"
+    },
+    "configured": {
+      "section": "設定済みの Hooks",
+      "description": "読み取り専用の概要です。編集は設定ファイルを開いて行ってください。",
+      "empty": "Claude Code hooks は設定されていません。",
+      "eventCount": "{{count}} 件のコマンド",
+      "matcher": "{{matcher}} に一致",
+      "timeout": "タイムアウト {{seconds}} 秒",
+      "layer": {
+        "user": "ユーザー",
+        "project": "ワークスペース",
+        "local": "ワークスペース（ローカル）"
+      },
+      "layerUnknown": "不明なパス",
+      "excluded": "未実行",
+      "open": "編集用に開く",
+      "missing": "ファイルがありません",
+      "fileCount": "{{count}} 件のコマンド",
+      "missingToast": "ファイルがありません：{{path}}",
+      "openError": "ファイルを開けません：{{error}}",
+      "unsupported": "未対応イベント：{{events}}"
+    },
+    "runMode": {
+      "section": "Hooks コマンドの実行方法",
+      "description": {
+        "auto": "hook コマンドを自動実行します。PreToolUse の ask/deny は引き続き有効です。",
+        "ask": "セッション内で各 hook コマンドの初回実行前に確認します。拒否するとそのコマンドだけをスキップします。"
+      },
+      "field": "実行方法",
+      "options": {
+        "auto": "自動実行",
+        "autoDesc": "追加確認なしで hook 設定に従う",
+        "ask": "毎回確認",
+        "askDesc": "セッションごとに各コマンドを 1 回確認"
+      }
+    },
+    "confirm": {
+      "title": "Agent サービスを再起動しますか？",
+      "message": "実行中のターンがあります。Hooks 設定を保存すると中断されます。",
+      "confirm": "保存して再起動"
+    }
+  },
+  "dataImport": {
+    "title": "データインポート",
+    "desc": "他のアプリから新しい内容をインポートします。自動同期は行わず、元のアプリのデータも変更しません。",
+    "fromApps": "アプリからインポート",
+    "redetect": "再検出",
+    "loading": "インポート可能なアプリを検出中…",
+    "error": "検出に失敗しました：{{error}}",
+    "retry": "再試行",
+    "app": {
+      "qoder": "Qoder CN IDE（Quest）",
+      "qoderintl": "Qoder (International)",
+      "workbuddy": "WorkBuddy",
+      "workbuddyai": "WorkBuddyAI",
+      "zcode": "ZCode",
+      "opencode": "OpenCode",
+      "dsh": "DeepSeek Harness",
+      "codex": "Codex"
+    },
+    "notDetected": "未検出",
+    "selected": "{{count}} 項目を選択中",
+    "import": "データをインポート",
+    "importing": "インポート中…",
+    "groups": {
+      "mcp": "MCP コネクタ",
+      "memory": "メモリ",
+      "skills": "Skills",
+      "tasks": "会話履歴"
+    },
+    "groupEmpty": "なし",
+    "result": {
+      "imported": "{{count}} 件をインポートしました",
+      "skipped": "{{count}} 件は既に存在",
+      "failed": "{{count}} 件が失敗しました。クリックで表示",
+      "mcpReloaded": "MCP コネクタを更新して再接続しました"
+    },
+    "progress": "インポート中 {{done}}/{{total}}"
+  },
+  "rules": {
+    "importSection": "設定をインポート",
+    "agents": {
+      "label": "AGENTS.md をコンテキストに含める",
+      "hint": "エージェントはワークスペース直下の AGENTS.md を読み、コンテキストに追加します。"
+    },
+    "claude": {
+      "label": "CLAUDE.md をコンテキストに含める",
+      "hint": "エージェントはワークスペース直下の CLAUDE.md と CLAUDE.local.md を読み、コンテキストに追加します。"
+    },
+    "title": "ルール",
+    "hint": "チャット中にエージェントが従うルールを作成・管理します。",
+    "refresh": "ルールを更新",
+    "create": "作成",
+    "empty": "ルールはまだありません",
+    "emptyHint": "「作成」をクリックして最初のルールを追加",
+    "noWorkspace": "先にワークスペースを選択してください",
+    "noWorkspaceHint": "ルールはプロジェクトの .veyraworker/rules ディレクトリに保存されます。",
+    "clickToEdit": "クリックしてこのルールを編集",
+    "deleteAria": "ルール「{{name}}」を削除",
+    "confirmDeleteAria": "ルール「{{name}}」を削除",
+    "createTitle": "新しいルール",
+    "editTitle": "ルール「{{name}}」を編集",
+    "editorDesc": "ルールはプロジェクトとともにシステムプロンプトへ注入されます。Markdown に対応しています。",
+    "name": "ルール名",
+    "namePlaceholder": "例: code-style",
+    "nameHint": "小文字、数字、ハイフン（例: code-style）",
+    "nameRule": "小文字、数字、ハイフンを使用し、先頭と末尾にハイフンを付けないでください。",
+    "content": "ルール内容",
+    "contentPlaceholder": "例: 新しい関数には JSDoc を付ける。generated/ は編集しない。",
+    "loadFailed": "ルールを読み込めませんでした",
+    "readFailed": "ルールを読み取れませんでした",
+    "saveFailed": "ルールを保存できませんでした",
+    "deleteFailed": "ルールを削除できませんでした",
+    "saved": "ルール「{{name}}」を保存しました",
+    "deleted": "ルール「{{name}}」を削除しました"
+  },
+  "worktree": {
+    "create": {
+      "section": "作成とクリーンアップ"
+    },
+    "root": {
+      "label": "ワークツリーのルートディレクトリ",
+      "hint": "空の場合は既定の場所を使用します。変更はアプリの再起動後に反映されます。",
+      "choose": "フォルダーを選択"
+    },
+    "fetch": {
+      "label": "ワークツリー作成前に常に上流を取得",
+      "hint": "作成時に上流を取得します。オフラインまたはリモートがない場合はスキップされます。"
+    },
+    "cleanup": {
+      "label": "古いワークツリーを自動削除",
+      "hint": "先に復元スナップショットを保存します。"
+    },
+    "maxKeep": {
+      "label": "保持するワークツリー数",
+      "hint": "古いワークツリーは自動的に削除されます。ピン留めまたは実行中のチャットで使用中のワークツリーは保持されます。"
+    },
+    "confirmDelete": {
+      "label": "ワークツリー削除前に確認"
+    },
+    "managed": {
+      "title": "管理中のワークツリー",
+      "refresh": "更新",
+      "loading": "読み込み中…",
+      "empty": "ワークツリーはまだありません",
+      "inUse": "使用中",
+      "delete": "削除",
+      "confirm": "削除を確定"
+    }
+  },
+  "learning": {
+    "title": "自己学習",
+    "desc": "各ターン終了後、エージェントは学んだ内容を再利用可能なスキル、プロジェクトの指針、あなたの働き方のモデルとして蓄積します。すぐには信頼しません。新しい項目は試用期間から始まり、役立つことを示す必要があり、邪魔なら自動的に退役します。",
+    "toggleField": "会話から学習する",
+    "toggleFailed": "設定を変更できませんでした",
+    "budgetField": "本日の呼び出し",
+    "budgetValue": "{{date}} に {{count}} 回",
+    "skillsTitle": "学習したスキル",
+    "skillsDesc": "エージェントが自分のために書いた手順です。SKILL.md のパスから本文を読み、名前と説明で呼び出します。",
+    "skillsEmpty": "まだ何も学習していません。手順が成功し、繰り返す価値があると判断されたときに現れます。",
+    "skillCount_one": "{{count}} 件のスキル",
+    "skillCount_other": "{{count}} 件のスキル",
+    "skillCount_few": "{{count}} 件のスキル",
+    "skillCount_many": "{{count}} 件のスキル",
+    "consolidate": "今すぐ整理",
+    "consolidated": "整理しました：{{count}} 件を更新",
+    "consolidatedEmpty": "整理する項目はありません",
+    "consolidateFailed": "整理に失敗しました",
+    "statsHint": "貢献 / 阻害 — 呼び出された回数と、そのターンがうまくいったか",
+    "rollbackAria": "{{name}} を前の版に戻す",
+    "reactivateAria": "{{name}} を試用期間に戻す",
+    "deleteAria": "{{name}} を削除",
+    "actionFailed": "操作が反映されませんでした",
+    "guidelinesTitle": "プロジェクトの指針",
+    "guidelinesDesc": "トリガーが一致したときだけ現れるルールです。コマンド、エラー、キーワード、ファイルパターン。",
+    "guidelinesEmpty": "まだ指針はありません。",
+    "profileTitle": "あなたについて知っていること",
+    "profileDesc": "コミュニケーションの好み、求める厳密さ、与えている自律性。",
+    "profileEmpty": "まだありません。繰り返しの証拠からゆっくり育ちます。",
+    "status": {
+      "tentative": "試用期間",
+      "active": "信頼済み",
+      "retired": "退役"
+    },
+    "dimension": {
+      "communication": "コミュニケーション",
+      "rigor": "厳密さ",
+      "autonomy": "自律性",
+      "coding_style": "コーディング風格",
+      "toolchain": "ツールチェーン",
+      "domain": "領域"
+    },
+    "loadFailed": "学習項目を読み込めませんでした",
+    "clearField": "学習した内容をすべて消去",
+    "clearHint": "学習したスキル、指針、プロファイル特性、結果履歴をすべて削除します（このプロジェクトとプロジェクト横断の両方）。元に戻せません。",
+    "clearAction": "すべて消去",
+    "clearConfirm": "消去する",
+    "cleared": "{{scopes}} 個の学習ディレクトリを空にしました",
+    "clearedNothing": "消去する項目はありません",
+    "clearFailed": "消去に失敗しました"
+  },
+  "general": {
+    "viewTabs": {
+      "field": "ビュー切り替え",
+      "desc": "メイン領域の上部に「会話 / 軌跡」のフローティング切り替えを表示します。メッセージのない新規セッションでは表示されません。"
+    },
+    "navPulse": {
+      "field": "サウンドに合わせて鼓動",
+      "desc": "会話ナビゲーターが PC で再生中のサウンドのリズムに合わせて呼吸するように光ります（Windows）。"
+    },
+    "section": "一般",
+    "desc": "日常の動作に関する設定です。変更はすぐに反映されます。",
+    "notify": {
+      "field": "システム通知",
+      "desc": "ターン終了・承認待ち・中断時に、ウィンドウが前面にない場合だけシステム通知を表示します（チャット名と返信の要約）。"
+    },
+    "promptSuggestions": {
+      "field": "入力候補",
+      "desc": "返信が終わったあと、次に送りそうなメッセージを予測します。Tab で入力欄に挿入します。",
+      "confirmTitle": "入力候補をオンにしますか？",
+      "confirmHow": "返信が終わるたびに、現在のモデルへ追加のリクエストを 1 回送り、次に送りそうなメッセージを予測して空の入力欄に表示します。Tab で挿入でき、自動では送信されません。",
+      "confirmCost": "毎ターン追加の Token を消費します。会話のキャッシュを再利用するため通常は少額ですが、課金対象です。",
+      "enable": "オンにする"
+    },
+    "auxModel": {
+      "field": "補助モデル",
+      "desc": "タイトル生成、AI レビュー、入力候補、記憶の蒸留、学習、要約圧縮、コミットメッセージ、プロンプト整形などの補助タスクをこのモデルで実行し、コストを節約します。未設定または利用不可の場合はメインの会話モデルに従います。",
+      "followMain": "メインモデルに従う",
+      "saveFailed": "補助モデルを保存できませんでした"
+    },
+    "providerFallback": {
+      "field": "プロバイダーのフェイルオーバー",
+      "desc": "メインプロバイダーのタイムアウト・レート制限・サーバーエラー時、このターンは他の有効なプロバイダーに自動で切り替わります（最大 2 回）。",
+      "toggleFailed": "プロバイダーのフェイルオーバー設定を保存できませんでした"
+    },
+    "defaultPermission": {
+      "field": "既定の権限モード",
+      "desc": "新しい会話で使用するツール権限。既存の会話はそれぞれの選択を保持します。"
+    },
+    "interjectMode": {
+      "field": "割り込み方式",
+      "desc": "応答の生成中にメッセージを送ったときの動作。",
+      "options": {
+        "queue": "キューに入れる",
+        "steer": "停止して送信"
+      },
+      "descs": {
+        "queue": "メッセージはキューに入り、現在のターン終了後に送られます。",
+        "steer": "実行中の応答をすぐ停止し、メッセージを直接送ります。"
+      }
+    },
+    "other": {
+      "section": "一般"
+    },
+    "announcement": {
+      "field": "お知らせ",
+      "desc": "タイトルバーに公式のお知らせを表示します（新バージョンやモデルのニュース）。"
+    }
+  },
+  "proxy": {
+    "title": "ネットワークプロキシ",
+    "desc": "ネットワーク不調時に接続方法を切り替えられます。変更はすぐ反映されます。",
+    "mode": {
+      "direct": "直接接続",
+      "system": "システムに従う",
+      "manual": "手動設定"
+    },
+    "urlLabel": "プロキシアドレス",
+    "urlHint": "例: http://127.0.0.1:7890。空欄なら直接接続のままです。",
+    "urlMissing": "アドレス未入力のため、当面は直接接続します。",
+    "failed": "プロキシ設定を反映できませんでした"
+  },
+  "rewind": {
+    "section": "セッション巻き戻し",
+    "enabled": {
+      "label": "ファイルスナップショット",
+      "hint": "毎ターン開始時にチェックポイントを取り、書き換えたファイルを会話と一緒に巻き戻せます。変更後はアプリの再起動で有効。"
+    },
+    "keep": {
+      "label": "保持するスナップショット数",
+      "hint": "セッションごとに最近 N 個のチェックポイントのスナップショットを保持し、古いものは自動整理。"
+    },
+    "maxTotal": {
+      "label": "スナップショット容量上限",
+      "hint": "セッションのスナップショット合計サイズ上限。超過すると古いものから回収。"
+    }
+  },
+  "sandbox": {
+    "title": "サンドボックス",
+    "modeField": "サンドボックスモード",
+    "modeDesc": "Agent のファイルシステムへのアクセス権限を制御します。",
+    "modeFull": "フルアクセス",
+    "modeFullDesc": "Agent はワークスペース外のファイルも読み書きできます。",
+    "modeWorkspace": "ワークスペース書き込み",
+    "modeWorkspaceDesc": "コマンドはワークスペースと追加の書き込み可能ルートにのみ書き込めます。",
+    "deleteField": "ファイル削除の確認",
+    "deleteDesc": "ワークスペース書き込みモードでのみ有効です。フルアクセスでは削除確認を既定でスキップします。",
+    "unsupported": "コマンドサンドボックスは Windows でのみ利用できます。",
+    "riskTitle": "ワークスペース書き込みに切り替えますか？",
+    "riskDoes": "有効にすると、ワークスペースに常駐 ACL と Low 整合性ラベルが書き込まれ、run_command が制限付きトークンで実行されます。",
+    "riskDoesNot": "読み取り・ネットワーク・ファイル編集ツールは制限しません。ブロックされたコマンドは、サンドボックス外で 1 回だけ再試行するか個別に確認します。",
+    "riskUndo": "フルアクセスに戻すとサンドボックスは停止します。ワークスペースの ACL は残りますが、使用されなくなります。",
+    "confirmEnable": "切り替える",
+    "cancel": "キャンセル",
+    "enabled": "ワークスペース書き込みに切り替えました（初回許可 {{ms}} ms）",
+    "saveFailed": "サンドボックス設定の保存に失敗しました",
+    "loadFailed": "サンドボックス設定の読み込みに失敗しました"
+  },
+  "dataLocation": {
+    "section": "ローカルデータ",
+    "desc": "設定、会話履歴、ローカルフォントの保存先です。",
+    "field": "データの場所",
+    "open": "フォルダを開く",
+    "change": "場所を変更...",
+    "loading": "読み込み中…",
+    "confirmTitle": "データの場所を変更しますか？",
+    "confirmDesc": "現在のデータを新しい場所にコピーし、アプリを再起動します。元のデータは残ります。",
+    "move": "移動して再起動",
+    "moving": "移動中…",
+    "restarting": "データを移動しました。アプリを再起動しています…",
+    "errors": {
+      "same_path": "新しい場所は現在の場所と同じです。",
+      "not_empty": "対象フォルダが空ではありません。空のフォルダを選んでください。",
+      "failed": "データの場所を変更できませんでした。"
+    }
+  },
+  "approvals": {
+    "section": "承認ルール",
+    "desc": "このプロジェクトで「今後確認しない」を選んだ操作です。ルールを削除すると次回から再確認します。ファイルのルールは変更後に自動で失効します。",
+    "empty": "プロジェクトの承認ルールはありません",
+    "clearAll": "すべて削除",
+    "remove": "ルールを削除",
+    "cleared": "プロジェクトの承認ルールをすべて削除しました",
+    "clearConfirmTitle": "すべての承認ルールを削除しますか？",
+    "clearConfirmDesc": "これらの操作は次回から再確認されます。ファイルのルールは変更後に自動で失効します。",
+    "kind": {
+      "tool": "ツール",
+      "path": "ファイル",
+      "command-exact": "完全一致コマンド",
+      "command-prefix": "コマンド前方一致"
+    },
+    "loading": "読み込み中…"
+  },
+  "storage": {
+    "device": "このデバイス",
+    "deviceDesc": "このコンピューターに保存されているチャットとワークツリーを管理します",
+    "used": "VeyraWorker の使用量: {{size}}",
+    "refresh": "更新",
+    "barAria": "ストレージ使用量の内訳",
+    "categories": {
+      "chats": "チャット",
+      "subagents": "サブエージェント",
+      "archived": "アーカイブ済みチャット",
+      "worktrees": "ワークツリー",
+      "other": "その他"
+    },
+    "clean": {
+      "title": "古いチャットを整理",
+      "hint": "完全に削除する前に、チャットとそのサブエージェントを確認してください",
+      "action": "確認",
+      "dialogTitle": "古いチャットを整理",
+      "dialogDesc": "削除するとセッションファイルとサブエージェントが完全に削除されます。古い順に表示しています。",
+      "empty": "整理できるチャットはありません",
+      "untitled": "無題のチャット",
+      "delete": "削除",
+      "confirm": "削除を確定",
+      "close": "閉じる"
+    },
+    "worktrees": {
+      "title": "ワークツリーの管理",
+      "hint": "作業コピーを確認し、保持する古いワークツリーの数を選択します",
+      "action": "管理"
+    },
+    "archived": {
+      "title": "アーカイブ済みチャット",
+      "hint": "アーカイブ済みチャットを個別に復元または削除します",
+      "action": "管理"
+    },
+    "transfer": "移動…",
+    "transferTitle": "すべてのデータを移動しますか？",
+    "transferDesc": "すべてのアプリデータを新しいフォルダーにコピーし、成功したら元の場所のデータを削除してアプリを再起動します。",
+    "transferConfirm": "移動して再起動",
+    "transferBusy": "移動中…",
+    "transferRestarting": "データを移動しました。アプリを再起動しています…",
+    "transferFailed": "データを移動できませんでした。"
+  },
+  "connections": {
+    "section": "SSH 接続",
+    "desc": "リモートサーバーへの SSH 設定を管理します。パスワードは保存されず、接続時にターミナルで入力します。",
+    "create": "新規接続",
+    "empty": "SSH 接続はまだありません",
+    "connect": "接続",
+    "test": "テスト",
+    "testing": "テスト中…",
+    "testSuccess": "接続しました",
+    "testFailed": "接続に失敗しました",
+    "testPassword": "パスワード認証は自動テストできません。接続してターミナルでパスワードを入力してください。",
+    "auth": {
+      "agent": "SSH Agent / 既定のキー",
+      "key": "秘密鍵ファイル",
+      "password": "パスワード（接続時に入力）"
+    },
+    "form": {
+      "titleNew": "SSH 接続を作成",
+      "titleEdit": "SSH 接続を編集",
+      "name": "名前",
+      "namePlaceholder": "例: 本番サーバー",
+      "host": "ホスト",
+      "hostPlaceholder": "example.com または 192.168.1.10",
+      "port": "ポート",
+      "username": "ユーザー名",
+      "auth": "認証方式",
+      "privateKey": "秘密鍵",
+      "chooseKey": "秘密鍵を選択",
+      "note": "パスワードは保存されません。接続後にターミナルで入力してください。",
+      "invalid": "ホストとユーザー名を入力し、ポートが有効か確認してください",
+      "keyRequired": "秘密鍵ファイルを選択してください"
+    }
+  },
+  "usage": {
+    "section": "使用統計",
+    "badge": "アプリ使用量",
+    "refresh": "更新",
+    "loading": "集計中…",
+    "empty": "まだ使用記録がありません",
+    "metrics": {
+      "total": "累計トークン数",
+      "peak": "ピークトークン数",
+      "longestChat": "最長チャット時間",
+      "currentStreak": "現在の連続日数",
+      "maxStreak": "最長連続日数"
+    },
+    "units": {
+      "days": "日",
+      "hours": "時間",
+      "minutes": "分",
+      "tokens": "tokens"
+    },
+    "activity": {
+      "title": "トークンアクティビティ",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "cumulative": "累計"
+    },
+    "range": {
+      "label": "期間",
+      "d7": "直近 7 日",
+      "d30": "直近 30 日"
+    },
+    "trend": {
+      "title": "日別トークン推移"
+    },
+    "models": {
+      "title": "モデル別使用量",
+      "other": "その他のモデル"
+    },
+    "unknownModel": "不明なモデル"
+  },
+  "webSearch": {
+    "section": "ウェブ検索と取得",
+    "desc": "検索と取得はそれぞれ提供元を選択します。「自動」は現在のモデルの機能に従い、他の提供元へ勝手に切り替えません。",
+    "search": {
+      "label": "検索提供元",
+      "hint": "オフにするとモデルは web_search ツールを受け取れません。ウェブ取得には影響しません。"
+    },
+    "searchOptions": {
+      "auto": "自動（現在のモデルに従う）",
+      "providerNative": "サービス提供元の検索",
+      "off": "ウェブ検索をオフ",
+      "cloud": "凌汐クラウド"
+    },
+    "fetch": {
+      "label": "取得提供元",
+      "hint": "DeepSeek Fetch API は下のキーで利用できます。キーがない場合のみ現在のモデルが DeepSeek である必要があります。"
+    },
+    "fetchOptions": {
+      "auto": "自動（DeepSeek は API、それ以外はローカル）",
+      "cloud": "凌汐クラウド",
+      "local": "ローカル"
+    },
+    "originalQuestion": {
+      "label": "元の質問を送信",
+      "hint": "直近のユーザー質問（最大 128 文字）を DeepSeek 検索に添付し、精度を上げます。"
+    }
+  },
+  "agents": {
+    "section": "サブエージェント",
+    "desc": "メインエージェントごとのサブエージェント一覧・並列上限・プロンプト。追加したサブエージェントは対応するアーキテクチャに書き込まれ、既定でメインエージェントに接続されます。",
+    "limit": {
+      "label": "並列数"
+    },
+    "add": "サブエージェントを追加",
+    "addTitle": "サブエージェントを追加",
+    "editTitle": "サブエージェントのプロンプトを編集",
+    "name": "名前",
+    "namePlaceholder": "例: セキュリティレビュアー",
+    "roleLabel": "役割",
+    "promptLabel": "プロンプト",
+    "promptHint": "空欄にすると役割の組み込みプロンプトに戻ります。",
+    "added": "追加し、メインエージェントに接続しました",
+    "saved": "プロンプトを保存しました",
+    "editPrompt": "プロンプトを編集",
+    "customPrompt": "カスタム",
+    "loading": "読み込み中…",
+    "empty": "サブエージェントはまだありません"
+  }
+}

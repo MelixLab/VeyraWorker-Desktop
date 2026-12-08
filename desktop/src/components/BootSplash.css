@@ -1,0 +1,36 @@
+/*
+ * 启动画面：底色跟随当前主题，不再写死黑色。
+ * 之前恒为 #000，浅色主题启动时先黑一下再跳亮，那一下闪屏就是它。
+ * 标题栏要保持可拖动，所以沿用主题根变量，只是画面本身不画内容。
+ */
+
+.mc-root--splash {
+  background: var(--bg-root);
+}
+
+/* 亚克力模式下 .mc-root 默认半透明，启动画面不透明，避免透出桌面 */
+:root[data-backdrop="acrylic"] .mc-root.mc-root--splash {
+  background: var(--bg-root);
+}
+
+.mc-splash {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg-root);
+  /* 只做一层淡入，不放图标和光效 */
+  animation: mc-splash-in 220ms var(--ease) both;
+}
+
+@keyframes mc-splash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

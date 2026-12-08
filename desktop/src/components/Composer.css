@@ -1,0 +1,1834 @@
+.mc-composerwrap {
+  position: relative;
+  flex-shrink: 0;
+  padding: 10px 20px 18px;
+}
+
+/* 消息被滚动容器在底边裁断时，往上盖一层渐隐，避免出现一道硬边把对话割开。
+   高度收到 18px 且只到 92% 不透明度：原来 32px 的实色渐隐会把紧贴输入框的
+   「思考中 / 等待模型响应」状态行压暗，看起来像被阴影吃掉。 */
+.mc-composerwrap::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 18px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--bg) 92%, transparent)
+  );
+  pointer-events: none;
+}
+
+/* 壁纸模式不要这层渐隐：任何形式的覆盖层都会糊住壁纸 */
+:root[data-wallpaper="true"] .mc-composerwrap::before {
+  content: none;
+}
+
+/* 输入框是壁纸上的大黑块：底色调成半透明，背后先糊掉再上色，做成毛玻璃而不是实心块。
+   玻璃层挂在输入框外层的宿主上、输入框自身只留透明底 —— 输入框是 container-type 容器，
+   玻璃挂成容器内部的负层级伪元素时，切进空态（新建对话）的那次布局提交会让 Chromium
+   把这层光栅整块丢掉（玻璃消失，直到下一次点击重绘才回来）。宿主是普通块，和项目栏
+   玻璃同一种挂法；伪元素不是输入框后代的祖先，框内弹层的模糊仍能糊到壁纸。
+   模糊与不透明度走全局配方（base.css 的 --wpg-*），和卡片保持同一档 */
+:root[data-wallpaper="true"] .mc-composer {
+  background: transparent;
+  /* 壁纸上不投影：--shadow-md 是 55% 黑的大范围柔影，贴着连续曲率轮廓晕在输入框
+     背后，看起来就像玻璃底下还垫了第二层圆角背景。玻璃与壁纸直接相接，不再投影 */
+  box-shadow: none;
+}
+
+.mc-composer-host {
+  position: relative;
+}
+
+/* 宿主与项目选择条同层叠放：宿主压住项目条，输入框再压在宿主玻璃之上 */
+:root[data-wallpaper="true"] .mc-composer-host {
+  z-index: 1;
+}
+
+:root[data-wallpaper="true"] .mc-composer-host::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* 压到输入框内容之下、宿主透明底之上（宿主是堆叠上下文，-1 不会漏出去） */
+  z-index: -1;
+  border-radius: var(--radius-2xl);
+  /* corner-shape 不是继承属性：宿主没有圆角令牌，这里写死与输入框同一条连续曲率，
+     否则玻璃回落成普通圆弧，和输入框的 superellipse(1.5) 在同一条边走出两条曲线 */
+  corner-shape: superellipse(1.5);
+  background: color-mix(in srgb, var(--input-fill) var(--wpg-tint, 88%), transparent);
+  -webkit-backdrop-filter: var(--wpg-filter);
+  backdrop-filter: var(--wpg-filter);
+  pointer-events: none;
+}
+
+/* 发送键保留品牌色相（brand 混进小件玻璃档），禁用态单独补一档灰；
+   其余底栏控件默认透明，悬停时才出玻璃底（见 base.css） */
+:root[data-wallpaper="true"] .mc-sendbtn {
+  background-color: color-mix(in srgb, var(--brand) var(--wpg-tint-chip, 68%), transparent);
+  -webkit-backdrop-filter: var(--wpg-filter);
+  backdrop-filter: var(--wpg-filter);
+}
+
+/* 禁用态（输入为空）和其他圆钮同一档玻璃底，不再用发灰的 surface-hover */
+:root[data-wallpaper="true"] .mc-sendbtn:disabled {
+  background-color: var(--wpg-glass-chip);
+}
+
+.mc-composerstack {
+  position: relative;
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+/* 输入框上方的悬浮行：进度胶囊居中，返回底部按钮跟在右侧 */
+.mc-composerstack__floating {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 25;
+}
+.mc-scrollbottom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  color: var(--fg-subtle);
+  cursor: pointer;
+  overflow: hidden;
+  /* 出现/消失要把占位宽度一起收放：直接卸载会让同一行的进度胶囊横向跳一下 */
+  transition:
+    width 180ms var(--ease),
+    margin-left 180ms var(--ease),
+    border-width 180ms var(--ease),
+    opacity 140ms var(--ease),
+    transform 180ms var(--ease),
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.mc-scrollbottom[data-open="false"] {
+  width: 0;
+  margin-left: -8px;
+  border-width: 0;
+  opacity: 0;
+  transform: translateY(4px) scale(0.85);
+  pointer-events: none;
+}
+.mc-scrollbottom:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 排队/恢复列表：连在一起的单容器，行间用细分隔线（不再每项一个圆角框） */
+.mc-queuedlist {
+  display: flex;
+  flex-direction: column;
+  margin: 0 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  /* 与输入框同一条连续曲率（corner-shape 不继承，宿主逐处声明） */
+  corner-shape: superellipse(1.5);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.mc-queuedlist--recovered {
+  border-style: dashed;
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
+}
+
+
+.mc-queuedlist__head {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+  padding: 6px 10px 2px;
+}
+
+/* 已引用的技能/插件 chip：输入框内正常文档流，多选时自动换行 */
+.mc-composer__skillrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+.mc-composer__skillrow .mc-skillchip {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.mc-skillchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: 1.6;
+  user-select: none;
+}
+.mc-skillchip__icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.mc-skillchip__cmd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+/* 附件卡片：与技能 chip 同构，用边框区分「文件」而不是「能力」；超长文件名省略 */
+.mc-skillchip--file {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  max-width: 260px;
+}
+.mc-skillchip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mc-skillchip__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mc-skillchip__x:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.mc-queued {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+}
+
+/* 拖动把手：按住才开始整行拖拽，正文仍可正常选中 */
+.mc-queued__grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -4px;
+  color: var(--fg-subtle);
+  cursor: grab;
+  touch-action: none;
+}
+
+.mc-queued__grip:active {
+  cursor: grabbing;
+}
+
+.mc-queued[data-dragging] {
+  opacity: 0.55;
+}
+
+.mc-queued[data-drop] {
+  background: var(--surface-hover);
+}
+
+.mc-queued[data-editing] .mc-queued__text {
+  color: var(--fg-subtle);
+}
+
+.mc-queued__editing {
+  flex: none;
+  font-size: var(--fs-caption);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+
+/* 输入框顶部的编辑状态条：说明当前在编辑哪类消息，右侧只留取消 */
+.mc-queuededit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 0;
+  font-size: var(--fs-caption);
+  color: var(--fg-subtle);
+}
+
+.mc-queuededit__icon {
+  flex: none;
+}
+
+.mc-queuededit__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-queuededit__cancel {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font: inherit;
+  font-size: var(--fs-caption);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.mc-queuededit__cancel:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.mc-queued__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-caption);
+  color: var(--fg);
+}
+
+.mc-queued__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.mc-queued__action {
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font: inherit;
+  font-size: var(--fs-caption);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.mc-queued__action:hover {
+  color: var(--fg);
+  background: var(--surface-hover);
+}
+
+/* 「立即」按钮：描边胶囊（对齐设计稿），带向上箭头 */
+.mc-queued__action--steer {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 3px 8px;
+}
+
+.mc-queued__action--steer:hover {
+  background: var(--surface-hover);
+}
+
+.mc-queued__action--danger:hover {
+  color: var(--danger);
+}
+
+/* 项目标签：贴在输入框顶部、左右内缩，下半截被输入框盖住（原来那种姿位） */
+.mc-composer__context {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  margin: 0 16px -12px;
+  padding: 7px 12px 19px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  corner-shape: superellipse(1.5);
+  background: var(--surface);
+}
+
+/* 壁纸模式下，项目选择条与输入框同一档玻璃，但整体压到输入框下层：
+   下半截被输入框圆角盖住。玻璃同样挂在伪元素上，避免它成为毛玻璃背板根，
+   否则项目 / 分支菜单只能采样到这条内部的透明背景，看起来没有模糊。 */
+:root[data-wallpaper="true"] .mc-composer__context {
+  background: transparent;
+}
+
+:root[data-wallpaper="true"] .mc-composer__context::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: color-mix(in srgb, var(--input-fill) var(--wpg-tint, 88%), transparent);
+  -webkit-backdrop-filter: var(--wpg-filter);
+  backdrop-filter: var(--wpg-filter);
+}
+
+/* 悬停 / 菜单展开时这一整段合成一枚胶囊：✕ 与名字同底，不分开 */
+.mc-composer__projpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 3px 12px 3px 3px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-full);
+  /* 胶囊端头必须是正圆：superellipse 会把两端压平，看起来像圆角矩形 */
+  corner-shape: round;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+/* 只有鼠标真正落在项目胶囊上（或菜单展开）才亮，别把旁边 worktree 开关的悬停也算进来 */
+.mc-composer__projpill:hover,
+.mc-composer__context[data-open="true"] .mc-composer__projpill {
+  background: var(--surface-hover);
+}
+
+/* 项目图标：随整个胶囊一起可点。
+   注意：必须清掉 button/span 的默认 padding，否则内容区过窄，svg 会被 flex 压扁。 */
+.mc-composer__projicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  color: var(--fg-subtle);
+}
+
+.mc-composer__projname {
+  min-width: 0;
+}
+
+/* 工作区缺失时的回退按钮：与项目标签同位，点击打开目录选择器 */
+.mc-composer__pickws {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-composer__pickws:hover,
+.mc-composer__pickws:focus-visible {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 分支胶囊：夹在项目胶囊和 worktree 开关中间，三者同高同形，点开是本仓库的分支列表 */
+.mc-composer__branchwrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 1;
+  min-width: 0;
+  margin-left: 8px;
+}
+.mc-composer__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 220px;
+  padding: 3px 10px 3px 6px;
+  border: 0;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-composer__branch > svg {
+  flex-shrink: 0;
+}
+.mc-composer__branch:hover,
+.mc-composer__branch:focus-visible {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+/* detached HEAD：用警示色，别让人以为还站在正常分支上 */
+.mc-composer__branch[data-detached="true"] {
+  color: var(--warning);
+}
+/* 分支名过长时省略，完整名字在 title 里 */
+.mc-composer__branch .mc-composer__branchname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* worktree 开关：跟在项目/分支胶囊后面，和项目胶囊同高同形（悬停底色也一样大） */
+.mc-composer__wt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  /* 用和项目胶囊相同的上下 3px 内边距撑高，两枚胶囊高度天然一致 */
+  padding: 3px 10px 3px 6px;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  color: var(--fg-subtle);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-composer__wt > svg {
+  flex-shrink: 0;
+}
+.mc-composer__wt:hover,
+.mc-composer__wt:focus-within {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-composer__wt[data-on="true"] {
+  color: var(--fg);
+}
+.mc-composer__wt[data-locked="true"] {
+  color: var(--fg-subtle);
+}
+
+/* 项目切换菜单：贴在标签上方 */
+.mc-projmenu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: 280px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  box-shadow: var(--shadow-lg);
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+
+.mc-projmenu__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--fg-subtle);
+}
+.mc-projmenu__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  outline: none;
+}
+.mc-projmenu__search input:focus-visible {
+  outline: none;
+}
+.mc-projmenu__search input::placeholder {
+  color: var(--fg-subtlest);
+}
+
+.mc-projmenu__sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--border);
+}
+
+.mc-projmenu__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.mc-projmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+/* 每行 = 选项目的 + 右侧删除按钮：悬停同一行时两块一起亮 */
+.mc-projmenu__item:hover,
+.mc-projmenu__row:hover > .mc-projmenu__item {
+  background: var(--surface-hover);
+}
+.mc-projmenu__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+}
+.mc-projmenu__row > .mc-projmenu__item {
+  flex: 1;
+  min-width: 0;
+}
+/* 删除按钮：平时藏着，悬停/聚焦该行才出现，不抢「切换项目」的主操作 */
+.mc-projmenu__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+.mc-projmenu__row:hover > .mc-projmenu__remove,
+.mc-projmenu__remove:focus-visible {
+  opacity: 1;
+}
+.mc-projmenu__remove:hover {
+  background: var(--surface);
+  color: var(--danger);
+}
+.mc-projmenu__item > svg {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-projmenu__item > .mc-projmenu__check {
+  margin-left: auto;
+  color: var(--fg);
+}
+
+.mc-projmenu__empty {
+  padding: 5px 8px;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtlest);
+}
+
+.mc-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  corner-shape: superellipse(1.5);
+  background: var(--input-fill);
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--dur) var(--ease);
+  /* 底栏按输入框自身宽度切换紧凑形态，而不是按窗口宽度 */
+  container-type: inline-size;
+}
+
+.mc-composer[data-disabled="true"] {
+  opacity: 0.7;
+}
+/* 拖入图片时给输入框一个明确的可放置提示 */
+.mc-composer[data-dragging="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* 待发送图片：缩略图条 */
+.mc-attach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.mc-attach__item {
+  position: relative;
+}
+.mc-attach__thumb {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.mc-attach__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-attach__remove:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 文字区包装：给「AI 美化中」覆盖层提供定位锚点 */
+.mc-composer__textwrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 美化进行中：文字区轻微模糊压暗 */
+.mc-composer__polishlayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px) 12px 12px;
+  corner-shape: superellipse(1.5);
+  background: color-mix(in oklab, var(--bg) 52%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.mc-composer__polishlabel {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.mc-composer__input {
+  width: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  padding: 16px 18px 2px;
+  /*
+   * 整个输入框（含底栏）目标高度约 100px：文本框占 54px，箭头栏与 padding
+   * 加起来凑到 100 上下。行数变多时靠 max-height 撑开，最多 220px。
+   */
+  min-height: calc(var(--composer-min-h, 100px) - 46px);
+  max-height: 220px;
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+}
+/* 文本控件鼠标点击也会命中 :focus-visible 的全局白圈；点输入框不应出现外框 */
+.mc-composer__input:focus-visible {
+  outline: none;
+}
+.mc-composer__input::placeholder {
+  color: var(--fg-subtlest);
+}
+
+.mc-composer__bar {
+  display: grid;
+  /* 左组按内容固定，右组拿剩余宽度：空间不足时只压缩模型胶囊，不会把发送按钮挤出输入框 */
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 10px 12px;
+}
+.mc-composer__left,
+.mc-composer__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.mc-composer__right {
+  justify-content: flex-end;
+}
+
+/* 胶囊文字：低宽度下隐藏，只保留图标；title / aria-label 仍然可读 */
+.mc-composer__pilllabel {
+  display: inline;
+}
+
+/*
+ * 响应式规则必须放在文件末尾：与基础组件规则同优先级时按源码顺序决定胜负，
+ * 放在前面会被后面的 .mc-composer__access / .mc-composer__model 基础样式覆盖
+ * （曾导致收缩态 padding 没归零，猫头被 img{max-width:100%} 压到 10px）。
+ */
+
+/*
+ * 底栏组件统一胶囊造型：圆角 = 高度一半，默认透明 + hover 提亮。
+ * 加号是 34px 圆胶囊（圆形是胶囊的退化形），权限 / 模型是横向胶囊。
+ * 发送/停止按钮是唯一例外，保留品牌实心底。
+ */
+.mc-composer__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-composer__icon:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 美化提示词：复用 30px 圆胶囊，只补 loading 旋转与禁用态 */
+.mc-composer__polish:disabled {
+  color: var(--fg-subtlest);
+  cursor: not-allowed;
+}
+.mc-composer__polish:disabled:hover {
+  background: transparent;
+  color: var(--fg-subtlest);
+}
+.mc-composer__polishspin {
+  animation: mc-spin 0.9s linear infinite;
+}
+
+.mc-composer__accesswrap,
+.mc-composer__agentwrap {
+  position: relative;
+  min-width: 0;
+  flex-shrink: 0;
+}
+/* 「+」菜单容器：和权限菜单同样的锚定方式 */
+.mc-pluswrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.mc-composer__access {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-composer__access > svg {
+  flex-shrink: 0;
+  /* 图标和文字光学对齐：lucide 图标自带视觉留白，压下 1px 才和文字齐平 */
+  display: block;
+  margin-top: 1px;
+}
+.mc-composer__access .mc-composer__pilllabel {
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+.mc-composer__access:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+/* 完全访问模式下整枚 chip 亮橙色（警告色），和「每次询问」一眼区分 */
+.mc-composer__access[data-mode="full"] {
+  color: var(--warning);
+}
+
+/* 权限选择菜单：贴在 chip 上方 */
+.mc-permmenu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 288px;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  box-shadow: var(--shadow-lg);
+  z-index: 30;
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+.mc-permmenu__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-permmenu__item:hover {
+  background: var(--surface-hover);
+}
+.mc-permmenu__item[data-active="true"] {
+  background: var(--surface);
+}
+.mc-permmenu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mc-permmenu__label {
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-base);
+}
+.mc-permmenu__label > svg {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-permmenu__desc {
+  grid-row: 2;
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--fg-subtlest);
+}
+.mc-permmenu__check {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--fg);
+}
+
+/* 「完全访问」整项用警告橙，和胶囊同一语义，扫一眼就能认出最高权限 */
+.mc-permmenu__item[data-mode="full"] .mc-permmenu__label {
+  color: var(--warning);
+}
+.mc-permmenu__item[data-mode="full"] .mc-permmenu__desc {
+  color: var(--warning);
+  opacity: 0.72;
+}
+.mc-permmenu__item[data-mode="full"] .mc-permmenu__check {
+  color: var(--warning);
+}
+
+/* 会话模式徽章：权限胶囊右侧的小胶囊，点击即退出模式 */
+.mc-modebadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.mc-modebadge > svg {
+  flex-shrink: 0;
+}
+.mc-modebadge[data-mode="plan"] {
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--fg);
+}
+.mc-modebadge[data-mode="goal"] {
+  border-color: color-mix(in oklab, var(--accent-violet) 45%, transparent);
+  color: var(--fg);
+}
+.mc-modebadge:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/*
+ * 计划确认卡片：计划写完时整个输入框换成这张卡片
+ * （标题 + 说明 + 「开始执行」+ 可直接输入的「调整计划」）。
+ */
+.mc-composer[data-plan="true"] {
+  box-shadow: var(--shadow-lg);
+}
+
+.mc-planconfirm {
+  position: relative;
+  padding: 16px 16px 12px;
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+.mc-planconfirm__title {
+  margin: 0;
+  padding-right: 26px;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.mc-planconfirm__sub {
+  margin: 5px 0 0;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.mc-planconfirm__exit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtlest);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-planconfirm__exit:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 两个选项上下排列：第一项是高亮的「开始执行」，第二项是输入框 */
+.mc-planconfirm__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-planconfirm__option:first-of-type {
+  margin-top: 14px;
+}
+.mc-planconfirm__option:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+/* 主选项（开始执行）比次选项亮一档，呼应设计稿里第一行更突出的效果 */
+.mc-planconfirm__option[data-primary="true"] {
+  background: var(--surface-hover);
+}
+.mc-planconfirm__option[data-primary="true"]:hover:not(:disabled) {
+  background: var(--surface-active, var(--surface-hover));
+}
+.mc-planconfirm__option[data-field="true"] {
+  cursor: text;
+}
+.mc-planconfirm__option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mc-planconfirm__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklab, var(--fg) 10%, transparent);
+  color: var(--fg-subtle);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.mc-planconfirm__label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+/* 选项带模型给的补充说明时，标题与说明分两行 */
+.mc-planconfirm__label[data-stacked="true"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mc-planconfirm__desc {
+  color: var(--fg-subtle);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.mc-planconfirm__arrow {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+
+/* 选项 2 的输入框：铺满整行，去掉原生边框与底色 */
+.mc-planconfirm__input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+.mc-planconfirm__input::placeholder {
+  color: var(--fg-subtlest);
+}
+.mc-planconfirm__input:disabled {
+  cursor: not-allowed;
+}
+
+.mc-planconfirm__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+/* ask 向导卡片：上一题靠左、跳过靠右；首题只有跳过按钮时仍靠右 */
+.mc-composer[data-ask="true"] .mc-planconfirm__footer {
+  justify-content: space-between;
+}
+.mc-composer[data-ask="true"] .mc-planconfirm__footer[data-single="true"] {
+  justify-content: flex-end;
+}
+.mc-planconfirm__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-hover);
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-planconfirm__send:hover:not(:disabled) {
+  background: var(--surface-active, var(--surface-hover));
+  color: var(--fg);
+}
+.mc-planconfirm__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 占用圆圈外层：弹层以它为锚点（居中在圆圈正上方） */
+.mc-composer__ctxwrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* Agent 头像尺寸锁定：胶囊展开/收起都保持同一像素尺寸，不随文字隐藏而变小 */
+.mc-composer__agent > .mc-agentcat {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  /* 全局 img{max-width:100%} 会在容器内容盒变窄时把猫头压缩变形 */
+  max-width: none;
+}
+
+.mc-composer__modelwrap {
+  position: relative;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.mc-composer__model {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 300px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-composer__model:hover {
+  background: var(--surface-hover);
+}
+.mc-composer__modelname {
+  min-width: 0;
+}
+.mc-composer__effort {
+  color: var(--fg-subtle);
+  flex-shrink: 0;
+}
+.mc-composer__model > svg {
+  color: var(--fg-subtle);
+  flex-shrink: 0;
+}
+.mc-composer__modelchev {
+  transition: transform var(--dur) var(--ease);
+}
+.mc-composer__model[aria-expanded="true"] .mc-composer__modelchev {
+  transform: rotate(180deg);
+}
+
+.mc-sendbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--brand-fg);
+  cursor: pointer;
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.mc-sendbtn:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+/*
+ * 停止按钮里的方块：实心，不是描边。
+ * 之前用 LuSquare 图标（描边轮廓），缩到 13px 只剩一个细框，跟发送箭头不像一套。
+ * 按钮本身维持圆形，只把中间那块填实。
+ */
+.mc-sendbtn__stopsquare {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.mc-sendbtn:disabled {
+  background: var(--surface-hover);
+  color: var(--fg-subtlest);
+  cursor: not-allowed;
+}
+
+/* @文件引用选择器：贴在输入区上方，样式与项目/权限弹层一致 */
+.mc-mention {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(100% + 8px);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  max-width: 460px;
+  max-height: 300px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+
+.mc-mention__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+
+.mc-mention__hint {
+  margin-left: auto;
+  color: var(--warning);
+}
+
+.mc-mention__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.mc-mention__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.mc-mention__item[data-active="true"] {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-mention__icon {
+  flex-shrink: 0;
+  color: var(--fg-subtlest);
+}
+
+/* 面包屑：显示当前目录，点它返回上一层 */
+.mc-mention__crumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.mc-mention__crumb:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-mention__refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtlest);
+  cursor: pointer;
+}
+
+.mc-mention__refresh:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 失败提示已经占用了 auto 边距，别把刷新按钮再推一次 */
+.mc-mention__hint + .mc-mention__refresh {
+  margin-left: 0;
+}
+
+.mc-mention__chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--fg-subtlest);
+}
+
+.mc-mention__name {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.mc-mention__empty {
+  margin: 0;
+  padding: 10px;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtlest);
+}
+
+/* `/` 命令面板：与 @ 文件面板同一锚点（输入框上方） */
+.mc-slashmenu {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(100% + 8px);
+  max-height: 260px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  box-shadow: var(--shadow-lg);
+  z-index: 40;
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+.mc-slashmenu__group {
+  padding: 4px 8px 2px;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+.mc-slashmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-slashmenu__icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-slashmenu__title {
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--fg);
+}
+.mc-slashmenu__item[data-active="true"] {
+  background: var(--surface);
+}
+.mc-slashmenu__cmd {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--fg);
+}
+.mc-slashmenu__desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--fg-subtle);
+}
+
+/* 「+」菜单：紧凑弹窗（锚定 + 按钮），插件/技能/命令在右侧展开二级浮层 */
+.mc-plusmenu {
+  left: 0;
+  right: auto;
+  bottom: calc(100% + 8px);
+  width: 260px;
+  max-height: none;
+  overflow: visible;
+}
+/*
+ * 「+」菜单里嵌着右侧二级浮层。父级若直接挂 backdrop-filter 会成为 backdrop root，
+ * 二级浮层就采不到壁纸、只能糊到父菜单内部。把一级玻璃挪到伪元素，两层才能各采各的。
+ */
+:root[data-wallpaper="true"] .mc-composer .mc-permmenu.mc-plusmenu {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-wallpaper="true"] .mc-permmenu.mc-plusmenu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background-color: var(--wpg-glass);
+  -webkit-backdrop-filter: var(--wpg-filter);
+  backdrop-filter: var(--wpg-filter);
+}
+.mc-plusmenu__row {
+  position: relative;
+}
+.mc-plusmenu__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+.mc-plusmenu__flyout {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: -4px;
+  width: 320px;
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  padding: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  box-shadow: var(--shadow-lg);
+  z-index: 31;
+  animation: mc-fade-in var(--dur) var(--ease);
+}
+.mc-plusmenu__back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.mc-plusmenu__back:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+.mc-plusmenu__icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.mc-plusmenu__chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--fg-subtle);
+  transition: transform var(--dur) var(--ease);
+}
+.mc-plusmenu__chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+.mc-plusmenu__subitem {
+  padding-left: 30px;
+  font-size: var(--fs-xs);
+}
+.mc-plusmenu__empty {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-sm);
+}
+.mc-plusmenu__group {
+  padding: 4px 8px 2px;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+}
+.mc-plusmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-plusmenu__item:hover:not(:disabled),
+.mc-plusmenu__item[data-active="true"] {
+  background: var(--surface);
+}
+.mc-plusmenu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mc-plusmenu__item > svg {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.mc-plusmenu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-plusmenu__hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-xs);
+}
+.mc-plusmenu__check {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--fg);
+}
+
+/* ask_user 多题卡片：题干与分组 */
+.mc-planconfirm__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-planconfirm__question {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: 1.5;
+}
+.mc-planconfirm__question .mc-planconfirm__num {
+  flex-shrink: 0;
+}
+.mc-planconfirm__option[data-active="true"] {
+  border-color: color-mix(in oklab, var(--fg) 55%, var(--border));
+}
+
+/* ask_user 向导进度徽标与上一题 */
+.mc-planconfirm__progress {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--fs-caption, 12px);
+  font-weight: var(--fw-medium);
+}
+.mc-planconfirm__back {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-subtlest);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.mc-planconfirm__back:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 全窗口拖放提示：拖到窗口任意位置都能添加附件 */
+.mc-dropoverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  /* 压暗+糊屏挂在 ::before 上：自身一挂 backdrop-filter 就成了「毛玻璃背板根」，
+     卡片的玻璃（base.css 壁纸配方）只能糊到 overlay 子树内部而失效 */
+}
+.mc-dropoverlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.mc-dropoverlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 38px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-2xl);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-md);
+}
+.mc-dropoverlay__icon {
+  color: var(--accent);
+}
+.mc-dropoverlay__text {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
+}
+
+/* ---- 输入框宽度响应式（必须留在文件末尾，见上方说明） ---- */
+@container (max-width: 640px) {
+  .mc-composer__access .mc-composer__pilllabel,
+  .mc-modebadge .mc-composer__pilllabel {
+    display: none;
+  }
+  .mc-composer__access {
+    /* 收起文字后是纯圆：与 + / 上下文圆钮同尺寸；padding/gap 必须归零，
+       否则内容盒只有 10px，猫头会被 img{max-width:100%} 压小 */
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .mc-modebadge {
+    padding: 0 8px;
+    gap: 4px;
+  }
+}
+
+@container (max-width: 540px) {
+  .mc-composer__effort {
+    display: none;
+  }
+  .mc-composer__model {
+    max-width: 210px;
+  }
+}
+
+@container (max-width: 440px) {
+  .mc-composer__modelname {
+    display: none;
+  }
+  .mc-composer__model {
+    padding: 0 9px;
+    gap: 5px;
+  }
+}
+
+@container (max-width: 360px) {
+  .mc-composer__bar {
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+  .mc-composer__left,
+  .mc-composer__right {
+    gap: 4px;
+  }
+}
+
+/* 减弱动效：「返回底部」只做显隐，不折叠占位宽度 */
+@media (prefers-reduced-motion: reduce) {
+  .mc-scrollbottom {
+    transition:
+      background-color var(--dur) var(--ease),
+      color var(--dur) var(--ease);
+  }
+}
+
+
+/* 语音输入按钮 */
+.mc-composer__voice[data-on="true"] {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+.mc-composer__voicedot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: mc-voice-pulse 1.1s var(--ease) infinite;
+}
+.mc-composer__voicedot--idle {
+  animation: none;
+  opacity: 0.65;
+}
+@keyframes mc-voice-pulse {
+  0%, 100% { transform: scale(0.75); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}

@@ -1,0 +1,406 @@
+.mc-workspaceov {
+  /* 卡片改锚到标题栏右缘：胶囊挪到搜索左侧后，弹层仍贴主内容区右侧 */
+  position: static;
+  display: flex;
+  align-items: center;
+}
+
+.mc-workspaceov__capsule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background-color: var(--surface);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, #ffffff 4%, transparent),
+    transparent 60%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, #ffffff 7%, transparent);
+  color: var(--fg-subtle);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.mc-workspaceov__capsule:hover,
+.mc-workspaceov__capsule[aria-expanded="true"] {
+  background-color: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-workspaceov__capsule:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+
+.mc-workspaceov__icon {
+  flex-shrink: 0;
+}
+
+.mc-workspaceov__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-workspaceov__stats {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-workspaceov__add {
+  color: var(--diff-add);
+}
+
+.mc-workspaceov__del {
+  color: var(--diff-del);
+}
+
+/* 展开卡片：从标题栏下方浮出，右缘贴主内容区右侧（与标题栏 20px 内边距对齐） */
+.mc-workspaceov__card {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 20px;
+  z-index: 25;
+  width: min(300px, calc(100vw - 48px));
+  max-height: min(70vh, 640px);
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  background: color-mix(in oklab, var(--bg-elevated) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--shadow-lg);
+  animation: mc-workspaceov-fade 120ms var(--ease);
+}
+
+@keyframes mc-workspaceov-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mc-workspaceov__changes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-sm);
+}
+
+.mc-workspaceov__sectiontitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+}
+
+.mc-workspaceov__branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+}
+
+/* 分支切换：看起来是卡片里的一行，菜单由 CustomSelect portal 到 body，不被卡片滚动裁切 */
+.mc-workspaceov__branchselect {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.mc-workspaceov__branchselect .mc-customselect__button {
+  height: 30px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+}
+
+.mc-workspaceov__branchselect .mc-customselect__button:hover,
+.mc-workspaceov__branchselect[data-open="true"] .mc-customselect__button {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-workspaceov__branchselect .mc-customselect__chevron {
+  color: inherit;
+}
+
+.mc-workspaceov__error {
+  margin: 4px 6px 0;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.mc-workspaceov__commit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-workspaceov__commit:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+.mc-workspaceov__commit:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}
+
+.mc-workspaceov__commit .mc-workspaceov__chevron {
+  margin-left: auto;
+}
+
+.mc-workspaceov__divider {
+  height: 1px;
+  margin: 10px 0;
+  background: var(--border);
+}
+
+.mc-workspaceov__agenthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+}
+
+.mc-workspaceov__count {
+  color: var(--fg-subtlest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-workspaceov__agents {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+/* 已结束的子 Agent 折叠组：一枚「已完成 N」小按钮 + grid 0fr 收合 */
+.mc-workspaceov__done {
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+}
+
+.mc-workspaceov__donehead {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px 4px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtlest);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.mc-workspaceov__donehead:hover {
+  background: var(--surface-hover);
+  color: var(--fg-subtle);
+}
+
+.mc-workspaceov__donehead:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}
+
+.mc-workspaceov__chev {
+  flex: none;
+  transition: transform var(--dur) var(--ease);
+}
+
+.mc-workspaceov__chev[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.mc-workspaceov__donebody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur) var(--ease);
+}
+
+.mc-workspaceov__donebody[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.mc-workspaceov__doneinner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-workspaceov__donebody,
+  .mc-workspaceov__chev {
+    transition: none;
+  }
+}
+
+.mc-workspaceov__agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-workspaceov__agent:hover {
+  background: var(--surface-hover);
+}
+
+.mc-workspaceov__agent:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}
+
+.mc-workspaceov__agenticon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--fg-subtle);
+}
+
+.mc-workspaceov__agenticon[data-status="completed"] {
+  color: var(--success-strong);
+}
+
+.mc-workspaceov__agenticon[data-status="failed"] {
+  color: var(--danger);
+}
+
+.mc-workspaceov__agenticon[data-status="interrupted"] {
+  color: var(--warning);
+}
+
+.mc-workspaceov__agenttext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mc-workspaceov__agentdesc {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-workspaceov__agentmeta {
+  color: var(--fg-subtlest);
+  font-size: var(--fs-xs);
+}
+
+.mc-workspaceov__chevron {
+  flex-shrink: 0;
+  color: var(--fg-subtlest);
+}
+
+.mc-workspaceov__empty {
+  margin: 4px 0 0;
+  padding: 6px;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-sm);
+}
+
+/* ---- 运行中的终端：一行 = 打开按钮 + 停止按钮 ---- */
+.mc-workspaceov__termrow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 打开按钮吃掉剩余宽度，长命令靠 ellipsis 收尾 */
+.mc-workspaceov__termopen {
+  flex: 1;
+  min-width: 0;
+  padding-right: 2px;
+}
+
+.mc-workspaceov__termopen .mc-workspaceov__agenttext {
+  gap: 1px;
+}
+
+.mc-workspaceov__termstop {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtlest);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.mc-workspaceov__termstop:hover {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.mc-workspaceov__termstop:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}

@@ -1,0 +1,117 @@
+.mc-statusline {
+  position: relative;
+  /* 输入框上方有阴影和渐隐层，这里抬高一层，避免文字被压暗 */
+  z-index: 2;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  /* 上方留白：紧贴消息流时视觉上会黏在一起，这里给一点呼吸 */
+  padding: 8px 0 1px;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-normal);
+  color: var(--fg-subtle);
+  /* 消息流最后一项：流式输出时容器高度会被挤压，这一行不能被压缩 */
+  flex: none;
+  min-height: calc(1em * var(--lh-normal) + 9px);
+}
+
+.mc-statusline__text {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+/*
+ * 忙碌态文字流光：一道高光从左扫到右，循环往复。
+ * 用 background-clip: text 让渐变只作用在字上，不影响背景。
+ */
+.mc-statusline__shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--fg-subtle) 20%,
+    var(--fg) 42%,
+    #fff 50%,
+    var(--fg) 58%,
+    var(--fg-subtle) 80%
+  );
+  background-size: 220% 100%;
+  background-position: 140% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: mc-statusline-shimmer 2.2s linear infinite;
+}
+
+@keyframes mc-statusline-shimmer {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+/* 本回合已运行时间：常驻在状态文字右侧，数字等宽避免抖动 */
+.mc-statusline__time {
+  flex-shrink: 0;
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-statusline__shimmer {
+    animation: none;
+    background-position: 50% 0;
+  }
+}
+
+/* 通用流光文字：思考中 / 等待响应 / 工具运行中都用它 */
+.mc-shimmer-text {
+  background: linear-gradient(
+    100deg,
+    var(--fg-subtle) 20%,
+    var(--fg) 42%,
+    #fff 50%,
+    var(--fg) 58%,
+    var(--fg-subtle) 80%
+  );
+  background-size: 220% 100%;
+  background-position: 140% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: mc-shimmer-sweep 2.2s linear infinite;
+}
+
+@keyframes mc-shimmer-sweep {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-shimmer-text {
+    animation: none;
+    background-position: 50% 0;
+  }
+}
+
+/* 本轮已消耗：跟在状态文字右边，弱化显示 */
+.mc-statusline__credits {
+  margin-left: 8px;
+  color: var(--fg-subtlest);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

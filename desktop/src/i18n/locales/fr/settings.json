@@ -1,0 +1,905 @@
+{
+  "language": {
+    "section": "Langue",
+    "title": "Langue de l’interface",
+    "description": "Choisissez la langue de l’interface de VeyraWorker. Le changement s’applique immédiatement, sans redémarrage.",
+    "system": "Langue du système"
+  },
+  "speech": {
+    "section": "Ton de réponse",
+    "field": "Style de réponse",
+    "desc": "Choisissez le style de ton des réponses de l’IA. Les changements prennent effet immédiatement.",
+    "options": {
+      "normal": "Normal",
+      "tafei": "永雏塔菲",
+      "dazui": "大嘴"
+    }
+  },
+  "progressPill": {
+    "field": "Pastille d’infos au-dessus de la saisie",
+    "desc": "Quand la pastille d’état au-dessus du champ de saisie se masque : après le commit ou à la fin du tour.",
+    "options": {
+      "commit": "Masquer après le commit",
+      "turn-end": "Masquer après le tour"
+    }
+  },
+  "nav": {
+    "heading": "Paramètres",
+    "ariaLabel": "Sections des paramètres",
+    "back": "Retour à la discussion"
+  },
+  "sections": {
+    "general": "Général",
+    "appearance": "Apparence",
+    "shortcuts": "Raccourcis",
+    "models": "Modèles",
+    "memory": "Mémoire",
+    "archive": "Archives",
+    "about": "À propos",
+    "island": "AI 悬浮岛",
+    "projects": "Projets",
+    "hooks": "Hooks",
+    "dataImport": "Import de données",
+    "rules": "Règles",
+    "worktree": "Worktrees",
+    "learning": "Apprentissage autonome",
+    "rewind": "Restauration de session",
+    "sandbox": "Sandbox",
+    "approvals": "Règles d'approbation",
+    "storage": "Stockage",
+    "connections": "Connexions",
+    "usage": "Utilisation",
+    "webSearch": "Recherche web",
+    "agents": "Sous-agents"
+  },
+  "close": {
+    "section": "Fermeture de la fenêtre",
+    "field": "À la fermeture de la fenêtre",
+    "desc": "Comportement à la fermeture de la fenêtre principale : demander à chaque fois, masquer dans la zone de notification ou quitter.",
+    "options": {
+      "ask": "Demander",
+      "tray": "Réduire",
+      "quit": "Quitter"
+    }
+  },
+  "update": {
+    "section": "Mises à jour",
+    "field": "Télécharger les mises à jour en arrière-plan",
+    "desc": "Les nouvelles versions se téléchargent en arrière-plan ; une fois prêtes, un bouton de redémarrage apparaît en bas à gauche de la barre latérale pour installer."
+  },
+  "appearance": {
+    "themeSection": "Thème",
+    "themeField": "Thème de couleurs",
+    "themeDesc": "« Système » suit en temps réel le réglage clair / sombre de Windows. Le changement s’applique immédiatement, sans redémarrage.",
+    "paletteSection": "Palette de couleurs",
+    "paletteDesc": "Choisissez la couleur d’accent et la teinte de l’interface. Clair et sombre sont réglés séparément et s’adaptent automatiquement au changement de mode.",
+    "backgroundSection": "Arrière-plan personnalisé",
+    "backgroundDesc": "Des images ou des vidéos comme arrière-plan derrière tous les panneaux. Importez-en plusieurs d'un coup, parcourez-les dans les onglets « Image / Vidéo » et cliquez pour changer ; le diaporama les fait défiler automatiquement. Les vidéos tournent sans son ; plus l'opacité des panneaux est basse, plus le fond transparaît, au détriment de la lisibilité.",
+    "backgroundEnable": "Arrière-plan personnalisé",
+    "backgroundImage": "Image",
+    "backgroundVideo": "Vidéo",
+    "backgroundAdd": "Importer…",
+    "backgroundRemove": "Retirer",
+    "backgroundEmpty": "Rien dans cet onglet — cliquez sur « Importer »",
+    "backgroundCount": "{{count}} éléments",
+    "backgroundCarousel": "Diaporama",
+    "backgroundSound": "Son de la vidéo",
+    "backgroundInterval": "Intervalle du diaporama",
+    "backgroundSeconds": "{{count}} s",
+    "backgroundMinutes": "{{count}} min",
+    "backgroundOpacity": "Opacité du fond",
+    "backgroundBrightness": "Luminosité",
+    "backgroundBlur": "Flou",
+    "backgroundPanel": "Opacité des panneaux",
+    "palette": {
+      "classic": "Classique",
+      "lava": "Orange lave",
+      "bee": "Jaune abeille",
+      "mint": "Vert menthe",
+      "parchment": "Parchemin",
+      "harmony": "Bleu harmonie"
+    },
+    "theme": {
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "fontSection": "Polices",
+    "fontDesc": "La « police de l’interface » s’applique au chat, à la barre latérale et au reste du texte ; la « police du code » s’applique aux blocs de code, aux diff et autres textes à chasse fixe. Choisissez une police système ou importez un fichier local (ttf / otf / woff / woff2). Le changement est immédiat.",
+    "importField": "Importer une police",
+    "importButton": "Importer une police…",
+    "uiFont": "Police de l’interface",
+    "codeFont": "Police du code",
+    "defaultFont": "Par défaut",
+    "fontsLoading": "Lecture des polices système… cliquez pour réessayer",
+    "imported": "{{name}} (importée)"
+  },
+  "shortcuts": {
+    "title": "Raccourcis",
+    "description": "Liste des raccourcis clavier.",
+    "ctrlHint": "Sur macOS, ⌘ remplace Ctrl",
+    "items": {
+      "search": "Recherche plein texte des conversations",
+      "quickOpen": "Ouverture rapide de fichiers",
+      "sideChat": "Chat latéral",
+      "terminal": "Terminal",
+      "send": "Envoyer le message",
+      "commit": "Committer les modifications Git"
+    }
+  },
+  "memory": {
+    "scope": {
+      "user": "Mémoire personnelle",
+      "project": "Mémoire du projet"
+    },
+    "descUser": "Mémoire de long terme conservée d’un espace de travail à l’autre : vos préférences, vos habitudes, votre expérience. Elle est stockée dans ~/.veyraworker/memory/ ; l’index est injecté au début de chaque nouvelle discussion, et l’IA y accède avec les outils de mémoire.",
+    "descProject": "Mémoire réservée à l’espace de travail actuel, stockée dans .veyraworker/memory/ du projet (hors git).",
+    "descProjectNamed": "Mémoire réservée à l’espace de travail actuel ({{workspace}}), stockée dans .veyraworker/memory/ du projet (hors git).",
+    "count_one": "{{count}} entrée enregistrée",
+    "count_other": "{{count}} entrées enregistrées",
+    "count_few": "{{count}} entrées enregistrées",
+    "count_many": "{{count}} entrées enregistrées",
+    "create": "Nouvelle entrée",
+    "empty": "Aucune mémoire pour l’instant — quand l’IA apprend quelque chose d’utile en discussion, elle l’enregistre ici ; vous pouvez aussi créer des entrées à la main.",
+    "clickToEdit": "Cliquez pour modifier",
+    "noDescription": "(sans description)",
+    "deleteAria": "Supprimer {{name}}",
+    "confirmDeleteAria": "Confirmer la suppression de {{name}}",
+    "editTitle": "{{scope}} — modifier {{name}}",
+    "createTitle": "{{scope}} — nouvelle entrée",
+    "editorDesc": "Modifiez le texte Markdown source. La description du frontmatter rejoint l’index MEMORY.md, effective pour les nouvelles discussions.",
+    "name": "Nom",
+    "namePlaceholder": "kebab-case, par ex. docker-cli",
+    "nameHint": "Enregistré sous <nom>.md",
+    "nameRule": "Le nom est en kebab-case minuscule (lettres, chiffres, tirets), 64 caractères maximum",
+    "saved": "{{scope}} : entrée « {{name}} » enregistrée",
+    "deleted": "{{scope}} : entrée « {{name}} » supprimée",
+    "loadFailed": "Impossible de charger la mémoire",
+    "readFailed": "Impossible de lire l’entrée",
+    "saveFailed": "Impossible d’enregistrer l’entrée",
+    "deleteFailed": "Impossible de supprimer l’entrée",
+    "toggleTitle": "Distillation automatique de la mémoire",
+    "toggleDesc": "Après chaque tour, une requête légère en arrière-plan passe en revue la conversation et enregistre en mémoire ce qui mérite de l'être à long terme (préférences, corrections, décisions du projet). Une fois désactivée, seuls les ajouts manuels et les écritures spontanées de l'IA subsistent.",
+    "toggleField": "Distiller la mémoire après chaque tour",
+    "toggleFailed": "Échec de l'enregistrement du réglage",
+    "clearAction": "Tout supprimer",
+    "clearConfirm": "Tout supprimer ?",
+    "clearDone": "Toutes les mémoires ont été supprimées",
+    "clearFailed": "Impossible de vider les mémoires"
+  },
+  "archive": {
+    "section": "Archives",
+    "desc": "Les discussions archivées n’apparaissent plus dans la liste et peuvent être restaurées à tout moment. Pour archiver, survolez une discussion de la liste puis cliquez sur l’icône d’archive à droite. Supprimer efface la conversation elle-même, sans retour possible.",
+    "empty": "Aucune discussion archivée",
+    "item": "Discussion · {{when}}",
+    "unknownTime": "date inconnue",
+    "deleteAll": "Tout supprimer",
+    "confirmDeleteAll": "Tout supprimer ?",
+    "deleteAria": "Supprimer définitivement {{name}}",
+    "confirmDeleteAria": "Supprimer définitivement {{name}}"
+  },
+  "about": {
+    "loading": "Lecture des informations de version…",
+    "version": "Version",
+    "newVersion": "Nouvelle version disponible",
+    "checking": "Vérification…",
+    "check": "Vérifier la version",
+    "author": "Auteur",
+    "repo": "Dépôt",
+    "openInBrowser": "Ouvrir dans le navigateur",
+    "upToDate": "Vous avez déjà la dernière version",
+    "checkFailed": "Échec de la vérification : {{error}}",
+    "license": "Licence",
+    "basedOn": "Basé sur",
+    "legalNotice": "VeyraWorker est une œuvre dérivée de VeyraWorker, distribuée sous GNU General Public License v3.0 ou ultérieure (GPL-3.0-or-later). Le projet original est copyright MuLiuSaMa. Les modifications de ce projet sont publiées sous la même licence.",
+    "architecture": "Un agent de bureau piloté par des modèles d'IA."
+  },
+  "confirm": {
+    "deleteTitle": "Supprimer ?",
+    "deleteMessage": "« {{name}} » sera supprimé définitivement.",
+    "clearTitle": "Tout supprimer ?",
+    "clearMessage": "Cela supprime tout et est irréversible."
+  },
+  "actions": {
+    "add": "Ajouter",
+    "cancel": "Annuler",
+    "confirmDelete": "Confirmer la suppression",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "restore": "Restaurer",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…"
+  },
+  "projects": {
+    "desc": "Gérez les espaces de travail ajoutés. Ajouter un projet démarre une nouvelle discussion dans ce dossier ; le retirer ne fait que le masquer de la liste, les discussions et les fichiers restent intacts.",
+    "add": "Ajouter un projet",
+    "empty": "Aucun espace de travail ajouté pour l'instant.",
+    "removeTitle": "Retirer le projet",
+    "removeMessage": "Retirer « {{name}} » ? Il sera seulement masqué de la liste ; les discussions et fichiers restent intacts.",
+    "removeConfirm": "Retirer",
+    "batchManage": "Gérer",
+    "batchCancel": "Annuler",
+    "batchRemove": "Retirer la sélection",
+    "batchRemoveCount": "Retirer la sélection · {{count}}",
+    "batchSelectAll": "Tout sélectionner",
+    "batchSelected": "{{count}} sélectionné(s)",
+    "batchRemoveTitle": "Retirer les projets sélectionnés",
+    "batchRemoveMessage": "Retirer les {{count}} projets sélectionnés ? Ils sont seulement masqués de la liste ; les conversations et les fichiers restent.",
+    "batchActiveHint": "Le projet actuel ne peut pas être retiré"
+  },
+  "models": {
+    "section": "Modèles",
+    "desc": "Ajoutez ici les fournisseurs de modèles, puis indiquez le nom du modèle à utiliser.",
+    "count_one": "{{count}} modèle configuré",
+    "count_other": "{{count}} modèles configurés",
+    "count_few": "{{count}} modèles configurés",
+    "count_many": "{{count}} modèles configurés",
+    "add": "Ajouter un modèle",
+    "empty": "Aucun modèle configuré pour l’instant. Cliquez sur « Ajouter un modèle » pour commencer.",
+    "managedBadge": "Géré par magpie",
+    "managedHint": "Ces modèles proviennent de magpie. Redémarrez VeyraWorker après la connexion ou la déconnexion de magpie. L’activation et l’effort de raisonnement sont conservés.",
+    "deleteTitle": "Supprimer le fournisseur",
+    "deleteMessage": "Supprimer « {{name}} » ? Il devra être reconfiguré pour être utilisé.",
+    "deleteGroupAria": "Supprimer le fournisseur {{name}}",
+    "deleteGroupTitle": "Supprimer le fournisseur",
+    "deleteGroupMessage": "Supprimer « {{name}} » et ses {{count}} modèles ? Il devra être reconfiguré pour être utilisé.",
+    "restartTitle": "L’enregistrement redémarre le service local",
+    "restartMessage": "Les modifications de modèles redémarrent le service agent local et interrompent le tour en cours. Enregistrer quand même ?",
+    "restartConfirm": "Enregistrer quand même",
+    "editGroup": "Modifier le fournisseur",
+    "colModel": "Modèle",
+    "colProvider": "Fournisseur",
+    "colActions": "Actions",
+    "active": "Actuel",
+    "enableAria": "Activer {{name}}",
+    "levels": "Niveaux de raisonnement",
+    "levelRemoveAria": "Retirer {{level}}",
+    "levelRemoveTitle": "Retirer ce niveau",
+    "levelsAuto": "Laissez vide pour déduire du nom du modèle (actuellement {{levels}})",
+    "levelsManual": "Défini manuellement. Retirez tous les niveaux pour revenir à la déduction par nom de modèle.",
+    "modalityOptions": {
+      "text": "Texte",
+      "image": "Image",
+      "pdf": "PDF"
+    },
+    "ttlOptions": {
+      "fiveMinutes": "5 minutes (par défaut)",
+      "auto": "Automatique (rythme de la discussion)",
+      "oneHour": "1 heure (TTL long Anthropic)"
+    },
+    "summaryOptions": {
+      "none": "Ne pas envoyer (économise des jetons)",
+      "auto": "Automatique",
+      "concise": "Concis",
+      "detailed": "Détaillé"
+    },
+    "compactionOptions": {
+      "auto": "Automatique (points d’accès officiels)",
+      "on": "Toujours activé (passerelles compatibles)",
+      "off": "Désactivé (résumés locaux uniquement)"
+    },
+    "authOptions": {
+      "protocolDefault": "Valeur par défaut du protocole (Anthropic x-api-key / OpenAI Bearer)",
+      "bearer": "Authorization: Bearer",
+      "azureKey": "En-tête api-key (Azure OpenAI)",
+      "bedrockKey": "Bedrock-API-Key (Amazon Bedrock)",
+      "none": "Aucun en-tête d’authentification (inférence locale / porté par les en-têtes)"
+    },
+    "picker": {
+      "title": "Ajouter un fournisseur de modèles",
+      "desc": "Choisissez un fournisseur, puis indiquez le nom du modèle. Le format d’API reste modifiable plus tard. Introuvable ? Utilisez « Fournisseur personnalisé » et renseignez le point d’accès.",
+      "search": "Rechercher",
+      "searchPlaceholder": "Rechercher par nom ou id, par ex. deepseek",
+      "custom": "Fournisseur personnalisé",
+      "customMeta": "Renseigner le point d’accès et la clé",
+      "needEndpoint": "Point d’accès requis",
+      "noMatch": "Aucun fournisseur correspondant — essayez « Fournisseur personnalisé »"
+    },
+    "form": {
+      "addTitle": "Ajouter un modèle · {{name}}",
+      "editTitle": "Modifier le modèle",
+      "desc": "Le fournisseur est choisi — configurez maintenant le modèle lui-même. Les clés d’API restent sur cette machine (chiffrées avec les informations d’identification Windows).",
+      "customProviderName": "Fournisseur personnalisé",
+      "providerName": "Nom du fournisseur",
+      "providerNamePlaceholder": "Par exemple My Provider",
+      "providerNameHint": "Affiché dans la colonne Fournisseur de la liste des modèles",
+      "provider": "Fournisseur",
+      "apiFormat": "Format d’API",
+      "apiFormatAuto": "Déduit de l’URL de la requête ; un choix manuel désactive la détection",
+      "apiFormatDesc": "Détermine le point d’accès appelé et la structure du corps ; déduit de l’URL de la requête",
+      "baseUrl": "URL de la requête",
+      "baseUrlHint": "Indiquez l’URL racine : le format d’API est déduit et le chemin ajouté selon le format",
+      "modelId": "Identifiant du modèle",
+      "modelIdPlaceholder": "Par exemple deepseek-chat",
+      "modelIdHint": "L’identifiant indiqué dans la documentation du fournisseur, obligatoire. Un même identifiant peut être configuré plusieurs fois (URL ou clé différente).",
+      "displayName": "Nom affiché du modèle",
+      "displayNamePlaceholder": "Vide = afficher l’identifiant du modèle",
+      "displayNameHint": "Change seulement l’affichage, et ne doit pas dupliquer un modèle existant",
+      "apiKey": "Clé d’API",
+      "apiKeySaved": "Enregistrée — laissez vide pour ne pas la modifier",
+      "contextWindow": "Fenêtre de contexte",
+      "contextWindowHint": "Déduite du nom du modèle si vide ; la notation 256K / 1M est acceptée",
+      "maxOutput": "Sortie maximale",
+      "maxOutputHint": "Déduite du nom du modèle si vide — le nombre de jetons qu’une réponse peut produire",
+      "modalities": "Modalités d’entrée",
+      "requiredTag": " (obligatoire)",
+      "modalityHint": "La capacité d’image est déduite du nom du modèle ; le PDF ne passe que par les protocoles Anthropic / Responses. Gardez au moins la modalité texte.",
+      "advanced": "Paramètres avancés",
+      "advancedHint": "Effort de raisonnement / TTL du cache / niveaux de raisonnement / authentification et requêtes personnalisées — vide = valeurs par défaut",
+      "reasoningEffort": "Effort de raisonnement",
+      "reasoningEffortHint": "Envoyé comme reasoning_effort",
+      "reasoningEffortRecommended": "Vide = envoyer {{level}} (aucune API d’effort par défaut côté fournisseur)",
+      "thinkingBudget": "Budget de réflexion",
+      "thinkingBudgetPlaceholder": "Vide = suit l’effort de raisonnement",
+      "thinkingBudgetHint": "thinking.budget_tokens ; automatiquement ramené sous max_tokens",
+      "cacheTtl": "TTL du cache",
+      "cacheTtlHint": "L’écriture en 1 h coûte 2× ; « Automatique » et 1 h ne s’appliquent qu’aux points d’accès où le TTL long a été vérifié, le reste retombe à 5 minutes",
+      "reasoningSummary": "Résumé du raisonnement",
+      "reasoningSummaryHint": "Protocole Responses uniquement ; les résumés sont facturés comme sortie",
+      "nativeCompaction": "Compression côté serveur",
+      "nativeCompactionHint": "Laissez le fournisseur compresser l’historique : une requête de résumé complet économisée",
+      "authStyle": "Méthode d’authentification",
+      "authStyleHint": "Gardez la valeur par défaut pour la plupart des fournisseurs ; Azure / Bedrock exigent leur option",
+      "extraHeaders": "En-têtes supplémentaires",
+      "extraHeadersHint": "Un « nom: valeur » par ligne ; les lignes commençant par # sont des commentaires. Par exemple le HTTP-Referer d’OpenRouter",
+      "extraBody": "Corps de requête supplémentaire",
+      "extraBodyHint": "Objet JSON fusionné au sommet du corps de la requête. Par exemple {\"enable_thinking\": false} chez Qwen",
+      "models": "Modèles",
+      "addModel": "Ajouter un ID de modèle",
+      "fetchModels": "Récupérer la liste des modèles",
+      "fetching": "Récupération…",
+      "fetchTitle": "Sélectionner les modèles à ajouter",
+      "fetchHint": "Seuls les modèles cochés sont ajoutés à la liste ci-dessus.",
+      "fetchEmpty": "Aucun modèle renvoyé.",
+      "fetchFailed": "Échec de la récupération des modèles : {{message}}",
+      "fetchAdded": "Déjà ajouté",
+      "fetchAdd": "Ajouter la sélection ({{count}})",
+      "modelSettings": "Paramètres du modèle",
+      "modelSettingsDesc": "S’applique à ce modèle uniquement ; l’URL, la clé et le protocole se règlent plus haut.",
+      "modelsRequired": "Ajoutez au moins un modèle.",
+      "contextDefault": "Valeur par défaut du modèle"
+    },
+    "error": {
+      "providerNameRequired": "Le nom du fournisseur ne peut pas être vide",
+      "modelRequired": "L’identifiant du modèle ne peut pas être vide",
+      "duplicateName": "Le nom affiché « {{name}} » est déjà configuré",
+      "baseUrlRequired": "L’URL de la requête ne peut pas être vide",
+      "contextFormat": "Format de fenêtre de contexte invalide — par exemple 128k ou 1M",
+      "maxOutputFormat": "Format de sortie maximale invalide — par exemple 32k",
+      "extraBodyObject": "Le corps de requête supplémentaire doit être un objet JSON",
+      "extraBodyJson": "Le corps de requête supplémentaire n’est pas un JSON valide : {{message}}",
+      "headerLine": "Ligne d’en-tête invalide : {{line}}"
+    }
+  },
+  "island": {
+    "section": "AI 悬浮岛",
+    "field": "启用悬浮岛",
+    "desc": "Une capsule en haut au centre de l’écran affiche toutes les sessions en cours ; survolez-la pour l’ouvrir en mini-fenêtre de chat et répondre ou arrêter une tâche.",
+    "model": {
+      "field": "Modèle de l’île",
+      "desc": "Les messages envoyés depuis l’île flottante basculent d’abord la session cible vers ce modèle (s’applique aux prochains tours ; le tour en cours n’est pas affecté, le changement de modèle dans la fenêtre principale prime) ; à vide ou indisponible, le modèle actuel de la session est conservé.",
+      "followMain": "Suivre le modèle de la session",
+      "saveFailed": "Échec de l’enregistrement du modèle de l’île"
+    }
+  },
+  "hooks": {
+    "loading": "Chargement de la configuration des hooks…",
+    "error": "Impossible de charger la configuration des hooks : {{error}}",
+    "retry": "Réessayer",
+    "saving": "Redémarrage du service Agent pour appliquer les hooks…",
+    "import": {
+      "section": "Importer les hooks Claude Code",
+      "description": "Lit ~/.claude/settings.json et les configurations .claude de l’espace de travail. Les configurations de l’espace de travail ne sont pas exécutées par défaut.",
+      "master": "Activer les hooks",
+      "masterHint": "Charger et exécuter la configuration des hooks Claude Code ; désactivée, elle est affichée en lecture seule et jamais exécutée.",
+      "workspace": "Inclure la configuration .claude de l’espace de travail",
+      "workspaceHint": "Exécuter ou non les hooks de .claude/settings*.json de l’espace de travail ; désactivé, seule la configuration ~/.claude s’exécute.",
+      "workspaceWarning": "Les hooks de l’espace de travail proviennent de fichiers du dépôt et peuvent contenir des commandes malveillantes. Ne les activez que si vous faites confiance à ce dépôt.",
+      "disabledNote": "Les hooks sont désactivés. Activez l’interrupteur ci-dessus pour exécuter les commandes."
+    },
+    "configured": {
+      "section": "Hooks configurés",
+      "description": "Résumé en lecture seule. Ouvrez le fichier de configuration pour modifier.",
+      "empty": "Aucun hook Claude Code n’est configuré.",
+      "eventCount": "{{count}} commande(s)",
+      "matcher": "correspond à {{matcher}}",
+      "timeout": "délai {{seconds}} s",
+      "layer": {
+        "user": "Utilisateur",
+        "project": "Espace de travail",
+        "local": "Espace de travail local"
+      },
+      "layerUnknown": "Chemin inconnu",
+      "excluded": "Non exécuté",
+      "open": "Ouvrir pour modifier",
+      "missing": "Fichier introuvable",
+      "fileCount": "{{count}} commande(s)",
+      "missingToast": "Fichier introuvable : {{path}}",
+      "openError": "Impossible d’ouvrir le fichier : {{error}}",
+      "unsupported": "Événements non pontés : {{events}}"
+    },
+    "runMode": {
+      "section": "Mode d’exécution des commandes de hook",
+      "description": {
+        "auto": "Exécuter automatiquement les commandes de hook ; `ask`/`deny` de PreToolUse s’appliquent toujours.",
+        "ask": "Demander avant la première exécution de chaque commande de hook dans une session ; refuser ignore uniquement cette commande."
+      },
+      "field": "Mode d’exécution",
+      "options": {
+        "auto": "Exécuter automatiquement",
+        "autoDesc": "Sans confirmation supplémentaire ; suivre la configuration du hook",
+        "ask": "Demander à chaque fois",
+        "askDesc": "Confirmer chaque commande une fois par session"
+      }
+    },
+    "confirm": {
+      "title": "Redémarrer le service Agent ?",
+      "message": "Un tour est en cours. Enregistrer les paramètres des hooks l’interrompra.",
+      "confirm": "Enregistrer et redémarrer"
+    }
+  },
+  "dataImport": {
+    "title": "Import de données",
+    "desc": "Importer du nouveau contenu depuis d'autres applications ; pas de synchronisation automatique, les données sources ne sont pas modifiées.",
+    "fromApps": "Importer depuis des applications",
+    "redetect": "Redétecter",
+    "loading": "Détection des applications importables…",
+    "error": "Échec de la détection : {{error}}",
+    "retry": "Réessayer",
+    "app": {
+      "qoder": "Qoder CN IDE (Quest)",
+      "qoderintl": "Qoder (International)",
+      "workbuddy": "WorkBuddy",
+      "workbuddyai": "WorkBuddyAI",
+      "zcode": "ZCode",
+      "opencode": "OpenCode",
+      "dsh": "DeepSeek Harness",
+      "codex": "Codex"
+    },
+    "notDetected": "Non détecté",
+    "selected": "{{count}} sélectionnés",
+    "import": "Importer les données",
+    "importing": "Import en cours…",
+    "groups": {
+      "mcp": "Connecteurs MCP",
+      "memory": "Mémoire",
+      "skills": "Skills",
+      "tasks": "Conversations"
+    },
+    "groupEmpty": "Aucun",
+    "result": {
+      "imported": "{{count}} importés",
+      "skipped": "{{count}} déjà présents",
+      "failed": "{{count}} échecs, cliquer pour voir",
+      "mcpReloaded": "Connecteurs MCP mis à jour et reconnectés"
+    },
+    "progress": "Import {{done}}/{{total}}"
+  },
+  "rules": {
+    "importSection": "Importer les paramètres",
+    "agents": {
+      "label": "Inclure AGENTS.md dans le contexte",
+      "hint": "L’agent lit AGENTS.md à la racine de l’espace de travail et l’ajoute au contexte."
+    },
+    "claude": {
+      "label": "Inclure CLAUDE.md dans le contexte",
+      "hint": "L’agent lit CLAUDE.md et CLAUDE.local.md à la racine de l’espace de travail et les ajoute au contexte."
+    },
+    "title": "Règles",
+    "hint": "Créez et gérez les règles que l’agent suit pendant la conversation.",
+    "refresh": "Actualiser les règles",
+    "create": "Créer",
+    "empty": "Aucune règle pour l’instant",
+    "emptyHint": "Cliquez sur Créer pour ajouter votre première règle",
+    "noWorkspace": "Sélectionnez d’abord un espace de travail",
+    "noWorkspaceHint": "Les règles sont stockées dans le répertoire .veyraworker/rules du projet.",
+    "clickToEdit": "Cliquez pour modifier cette règle",
+    "deleteAria": "Supprimer la règle « {{name}} »",
+    "confirmDeleteAria": "Supprimer la règle « {{name}} »",
+    "createTitle": "Nouvelle règle",
+    "editTitle": "Modifier la règle « {{name}} »",
+    "editorDesc": "Les règles sont injectées dans le prompt système avec le projet. Markdown est pris en charge.",
+    "name": "Nom de la règle",
+    "namePlaceholder": "ex. code-style",
+    "nameHint": "Lettres minuscules, chiffres et traits d’union, ex. code-style",
+    "nameRule": "Utilisez des lettres minuscules, des chiffres et des traits d’union ; ne commencez ni ne terminez par un trait d’union.",
+    "content": "Contenu de la règle",
+    "contentPlaceholder": "ex. chaque nouvelle fonction doit avoir un JSDoc ; ne modifiez pas generated/.",
+    "loadFailed": "Impossible de charger les règles",
+    "readFailed": "Impossible de lire la règle",
+    "saveFailed": "Impossible d’enregistrer la règle",
+    "deleteFailed": "Impossible de supprimer la règle",
+    "saved": "Règle « {{name}} » enregistrée",
+    "deleted": "Règle « {{name}} » supprimée"
+  },
+  "worktree": {
+    "create": {
+      "section": "Création et nettoyage"
+    },
+    "root": {
+      "label": "Répertoire racine des arbres de travail",
+      "hint": "Laisser vide pour utiliser l'emplacement par défaut. Les modifications prennent effet après redémarrage de l'application.",
+      "choose": "Choisir un dossier"
+    },
+    "fetch": {
+      "label": "Toujours récupérer l'upstream avant de créer un arbre de travail",
+      "hint": "Récupérer d'abord l'upstream ; ignoré hors ligne ou sans remote."
+    },
+    "cleanup": {
+      "label": "Supprimer automatiquement les anciens arbres de travail",
+      "hint": "Enregistre d'abord un instantané de récupération."
+    },
+    "maxKeep": {
+      "label": "Nombre d'arbres de travail à conserver",
+      "hint": "Les plus anciens sont supprimés automatiquement. Les arbres utilisés par des discussions épinglées ou en cours sont conservés."
+    },
+    "confirmDelete": {
+      "label": "Demander avant de supprimer un arbre de travail"
+    },
+    "managed": {
+      "title": "Arbres de travail gérés",
+      "refresh": "Actualiser",
+      "loading": "Chargement…",
+      "empty": "Aucun arbre de travail",
+      "inUse": "Utilisé",
+      "delete": "Supprimer",
+      "confirm": "Confirmer la suppression"
+    }
+  },
+  "learning": {
+    "title": "Apprentissage autonome",
+    "desc": "À la fin de chaque tour, l'agent distille ce qu'il a appris en compétences réutilisables, règles de projet et modèle de votre façon de travailler. Rien n'est adopté d'emblée : les nouveaux éléments passent en observation, doivent prouver leur utilité et se retirent s'ils gênent.",
+    "toggleField": "Apprendre des conversations",
+    "toggleFailed": "Impossible de modifier le réglage",
+    "budgetField": "Appels aujourd'hui",
+    "budgetValue": "{{count}} le {{date}}",
+    "skillsTitle": "Compétences apprises",
+    "skillsDesc": "Procédures que l'agent s'est écrites. On les lit via leur chemin SKILL.md ; elles sont rappelées par nom et description.",
+    "skillsEmpty": "Rien appris pour l'instant. Elles apparaissent quand une procédure réussit et mérite d'être répétée.",
+    "skillCount_one": "{{count}} compétence",
+    "skillCount_other": "{{count}} compétences",
+    "skillCount_few": "{{count}} compétences",
+    "skillCount_many": "{{count}} compétences",
+    "consolidate": "Consolider maintenant",
+    "consolidated": "Consolidé : {{count}} élément(s) mis à jour",
+    "consolidatedEmpty": "Rien à consolider",
+    "consolidateFailed": "La consolidation a échoué",
+    "statsHint": "utile / nuisible — nombre de rappels et si le tour s'est bien passé",
+    "rollbackAria": "Revenir à la version précédente de {{name}}",
+    "reactivateAria": "Remettre {{name}} en observation",
+    "deleteAria": "Supprimer {{name}}",
+    "actionFailed": "L'action n'a pas abouti",
+    "guidelinesTitle": "Règles du projet",
+    "guidelinesDesc": "Règles qui n'apparaissent que si leur déclencheur correspond : commande, erreur, mot-clé ou motif de fichier.",
+    "guidelinesEmpty": "Aucune règle pour l'instant.",
+    "profileTitle": "Ce qu'il sait de vous",
+    "profileDesc": "Style de communication, rigueur attendue, autonomie accordée.",
+    "profileEmpty": "Rien encore. Cela se construit lentement, par observations répétées.",
+    "status": {
+      "tentative": "en observation",
+      "active": "approuvé",
+      "retired": "retiré"
+    },
+    "dimension": {
+      "communication": "communication",
+      "rigor": "rigueur",
+      "autonomy": "autonomie",
+      "coding_style": "style de code",
+      "toolchain": "outillage",
+      "domain": "domaine"
+    },
+    "loadFailed": "Impossible de charger les éléments appris",
+    "clearField": "Effacer tout ce qui a été appris",
+    "clearHint": "Supprime toutes les compétences, règles, traits de profil et l'historique des résultats, dans ce projet et entre projets. Irréversible.",
+    "clearAction": "Tout effacer",
+    "clearConfirm": "Supprimer",
+    "cleared": "{{scopes}} dossiers d'apprentissage vidés",
+    "clearedNothing": "Rien à effacer",
+    "clearFailed": "L'effacement a échoué"
+  },
+  "general": {
+    "viewTabs": {
+      "field": "Sélecteur de vue",
+      "desc": "Affiche le sélecteur flottant « Conversation / Trace » au-dessus de la zone principale. Masqué pour les conversations vides."
+    },
+    "navPulse": {
+      "field": "Navigateur au rythme du son",
+      "desc": "La barre de navigation respire et s'illumine au rythme des sons lus sur cet ordinateur (Windows)."
+    },
+    "section": "Général",
+    "desc": "Comportement courant. Les changements s'appliquent aussitôt.",
+    "notify": {
+      "field": "Notifications système",
+      "desc": "Afficher une notification système avec le titre de la conversation et un résumé de la réponse lorsqu’un tour se termine, demande une confirmation ou est interrompu et que la fenêtre est en arrière-plan."
+    },
+    "promptSuggestions": {
+      "field": "Suggestions de prochain message",
+      "desc": "Après une réponse, prédire ce que vous pourriez envoyer ensuite. Appuyez sur Tab pour l’insérer dans le champ.",
+      "confirmTitle": "Activer les suggestions de prochain message ?",
+      "confirmHow": "Après chaque réponse, une requête supplémentaire est envoyée au modèle actuel pour prédire votre prochain message. Il apparaît dans le champ vide ; appuyez sur Tab pour l’insérer. Rien n’est envoyé automatiquement.",
+      "confirmCost": "Cela consomme des tokens supplémentaires à chaque tour. La requête réutilise le cache de la conversation, elle est donc généralement peu coûteuse, mais reste facturée.",
+      "enable": "Activer"
+    },
+    "auxModel": {
+      "field": "Modèle auxiliaire",
+      "desc": "La génération de titres, la révision IA, les suggestions de saisie, la distillation de mémoire, l'apprentissage, les résumés de compaction, les messages de commit et le raffinement de prompts utilisent ce modèle pour économiser ; à vide ou indisponible, ils suivent le modèle principal de la conversation.",
+      "followMain": "Suivre le modèle principal",
+      "saveFailed": "Échec de l'enregistrement du modèle auxiliaire"
+    },
+    "providerFallback": {
+      "field": "Basculement du fournisseur",
+      "desc": "En cas de délai d’attente, de limitation de débit ou d’erreur serveur du fournisseur principal, ce tour bascule automatiquement vers un autre fournisseur activé (2 sauts max).",
+      "toggleFailed": "Échec de l’enregistrement du basculement du fournisseur"
+    },
+    "defaultPermission": {
+      "field": "Mode d'autorisation par défaut",
+      "desc": "Autorisation des outils pour les nouvelles conversations. Les conversations existantes conservent leur propre choix."
+    },
+    "interjectMode": {
+      "field": "Messages en cours",
+      "desc": "Comportement lors de l'envoi d'un message pendant qu'une réponse est en cours.",
+      "options": {
+        "queue": "File d'attente",
+        "steer": "Interrompre et envoyer"
+      },
+      "descs": {
+        "queue": "Le message rejoint la file et est envoyé après le tour en cours.",
+        "steer": "La réponse en cours est interrompue et votre message est envoyé immédiatement."
+      }
+    },
+    "other": {
+      "section": "Général"
+    },
+    "announcement": {
+      "field": "Annonces",
+      "desc": "Afficher les annonces officielles dans la barre de titre (nouvelles versions et actualités des modèles)."
+    }
+  },
+  "proxy": {
+    "title": "Proxy réseau",
+    "desc": "Changez de mode de connexion si le réseau pose problème. Effet immédiat.",
+    "mode": {
+      "direct": "Connexion directe",
+      "system": "Suivre le système",
+      "manual": "Manuel"
+    },
+    "urlLabel": "Adresse du proxy",
+    "urlHint": "Par exemple http://127.0.0.1:7890 ; laissez vide pour rester en direct.",
+    "urlMissing": "Pas encore d'adresse : les requêtes restent en direct.",
+    "failed": "Le réglage du proxy n'a pas été appliqué"
+  },
+  "rewind": {
+    "section": "Restauration de session",
+    "enabled": {
+      "label": "Instantanés de fichiers",
+      "hint": "Un point de contrôle est pris au début de chaque tour ; les fichiers modifiés peuvent être restaurés avec la conversation. Redémarrez l'application après modification."
+    },
+    "keep": {
+      "label": "Instantanés conservés",
+      "hint": "Conserver les instantanés des N derniers points de contrôle par session ; les plus anciens sont nettoyés."
+    },
+    "maxTotal": {
+      "label": "Limite de taille",
+      "hint": "Limite de taille totale du répertoire d'instantanés d'une session ; les plus anciens sont récupérés en premier."
+    }
+  },
+  "sandbox": {
+    "title": "Sandbox",
+    "modeField": "Mode sandbox",
+    "modeDesc": "Contrôle l’accès de l’Agent au système de fichiers.",
+    "modeFull": "Accès complet",
+    "modeFullDesc": "L’Agent peut lire et écrire des fichiers en dehors de l’espace de travail.",
+    "modeWorkspace": "Écriture dans l’espace de travail",
+    "modeWorkspaceDesc": "Les commandes ne peuvent écrire que dans l’espace de travail et les racines inscriptibles supplémentaires.",
+    "deleteField": "Confirmation de suppression",
+    "deleteDesc": "S’applique uniquement en mode écriture dans l’espace de travail ; l’accès complet ignore la confirmation de suppression par défaut.",
+    "unsupported": "La sandbox de commandes n’est disponible que sous Windows.",
+    "riskTitle": "Passer en écriture dans l’espace de travail ?",
+    "riskDoes": "L’activation écrit une ACL permanente et une étiquette d’intégrité Low dans l’espace de travail, et exécute run_command avec un jeton restreint.",
+    "riskDoesNot": "Il ne limite ni la lecture, ni le réseau, ni les outils d’édition. Une commande bloquée demande séparément si elle doit être réessayée une fois hors sandbox.",
+    "riskUndo": "Revenez à l’accès complet pour arrêter la sandbox ; l’ACL de l’espace de travail reste mais n’est plus utilisée.",
+    "confirmEnable": "Changer",
+    "cancel": "Annuler",
+    "enabled": "Passage en écriture dans l’espace de travail (première autorisation {{ms}} ms)",
+    "saveFailed": "Échec de l’enregistrement des paramètres de sandbox",
+    "loadFailed": "Échec du chargement des paramètres de sandbox"
+  },
+  "dataLocation": {
+    "section": "Données locales",
+    "desc": "Emplacement des réglages, des conversations et des polices locales.",
+    "field": "Emplacement des données",
+    "open": "Ouvrir le dossier",
+    "change": "Changer d'emplacement...",
+    "loading": "Chargement…",
+    "confirmTitle": "Changer l'emplacement des données ?",
+    "confirmDesc": "Les données actuelles seront copiées vers le nouvel emplacement, puis l'application redémarrera. Les données d'origine seront conservées.",
+    "move": "Déplacer et redémarrer",
+    "moving": "Déplacement…",
+    "restarting": "Données déplacées — redémarrage de l'application…",
+    "errors": {
+      "same_path": "Le nouvel emplacement est identique à l'actuel.",
+      "not_empty": "Le dossier cible n'est pas vide. Choisissez un dossier vide.",
+      "failed": "Impossible de changer l'emplacement des données."
+    }
+  },
+  "approvals": {
+    "section": "Règles d'approbation",
+    "desc": "Actions approuvées avec « Ne plus demander » dans ce projet. Après suppression, la demande réapparaît ; les règles de fichier expirent dès que le fichier change.",
+    "empty": "Aucune règle d'approbation",
+    "clearAll": "Tout effacer",
+    "remove": "Supprimer la règle",
+    "cleared": "Toutes les règles d'approbation du projet sont effacées",
+    "clearConfirmTitle": "Effacer toutes les règles d'approbation ?",
+    "clearConfirmDesc": "Ces actions redemanderont une approbation. Les règles de fichier expirent déjà automatiquement quand le fichier change.",
+    "kind": {
+      "tool": "Outil",
+      "path": "Fichier",
+      "command-exact": "Commande exacte",
+      "command-prefix": "Préfixe de commande"
+    },
+    "loading": "Chargement…"
+  },
+  "storage": {
+    "device": "Cet appareil",
+    "deviceDesc": "Gérer les discussions et les arbres de travail stockés sur cet ordinateur",
+    "used": "VeyraWorker utilise {{size}}",
+    "refresh": "Actualiser",
+    "barAria": "Répartition du stockage",
+    "categories": {
+      "chats": "Discussions",
+      "subagents": "Sous-agents",
+      "archived": "Discussions archivées",
+      "worktrees": "Arbres de travail",
+      "other": "Autre"
+    },
+    "clean": {
+      "title": "Nettoyer les anciennes discussions",
+      "hint": "Avant de supprimer définitivement, examinez les discussions et leurs sous-agents.",
+      "action": "Examiner",
+      "dialogTitle": "Nettoyer les anciennes discussions",
+      "dialogDesc": "La suppression efface définitivement les fichiers de session et leurs sous-agents ; les plus anciens d'abord.",
+      "empty": "Aucune discussion à nettoyer",
+      "untitled": "Discussion sans titre",
+      "delete": "Supprimer",
+      "confirm": "Confirmer la suppression",
+      "close": "Fermer"
+    },
+    "worktrees": {
+      "title": "Gérer les arbres de travail",
+      "hint": "Examiner les copies de travail et choisir le nombre d'anciens arbres à conserver.",
+      "action": "Gérer"
+    },
+    "archived": {
+      "title": "Discussions archivées",
+      "hint": "Restaurer ou supprimer des discussions archivées individuellement.",
+      "action": "Gérer"
+    },
+    "transfer": "Déplacer…",
+    "transferTitle": "Déplacer toutes les données ?",
+    "transferDesc": "Toutes les données de l'application seront copiées vers le nouveau dossier. Une fois la copie réussie, les données de l'ancien emplacement seront supprimées et l'application redémarrera.",
+    "transferConfirm": "Déplacer et redémarrer",
+    "transferBusy": "Déplacement…",
+    "transferRestarting": "Données déplacées — redémarrage de l'application…",
+    "transferFailed": "Impossible de déplacer les données."
+  },
+  "connections": {
+    "section": "Connexions SSH",
+    "desc": "Gérez les paramètres SSH des serveurs distants. Les mots de passe ne sont jamais enregistrés ; saisissez-les dans le terminal lors de la connexion.",
+    "create": "Nouvelle connexion",
+    "empty": "Aucune connexion SSH",
+    "connect": "Se connecter",
+    "test": "Tester",
+    "testing": "Test en cours…",
+    "testSuccess": "Connexion réussie",
+    "testFailed": "Échec de la connexion",
+    "testPassword": "L'authentification par mot de passe ne peut pas être testée automatiquement. Connectez-vous et saisissez le mot de passe dans le terminal.",
+    "auth": {
+      "agent": "Agent SSH / clé par défaut",
+      "key": "Fichier de clé privée",
+      "password": "Mot de passe (saisi à la connexion)"
+    },
+    "form": {
+      "titleNew": "Nouvelle connexion SSH",
+      "titleEdit": "Modifier la connexion SSH",
+      "name": "Nom",
+      "namePlaceholder": "ex. : serveur de production",
+      "host": "Hôte",
+      "hostPlaceholder": "example.com ou 192.168.1.10",
+      "port": "Port",
+      "username": "Nom d'utilisateur",
+      "auth": "Authentification",
+      "privateKey": "Clé privée",
+      "chooseKey": "Choisir la clé",
+      "note": "Les mots de passe ne sont pas enregistrés ; saisissez-les dans le terminal après connexion.",
+      "invalid": "Renseignez l'hôte et le nom d'utilisateur, et vérifiez le port",
+      "keyRequired": "Choisissez un fichier de clé privée"
+    }
+  },
+  "usage": {
+    "section": "Utilisation",
+    "badge": "Utilisation de l'app",
+    "refresh": "Actualiser",
+    "loading": "Calcul…",
+    "empty": "Aucune utilisation enregistrée",
+    "metrics": {
+      "total": "Tokens totaux",
+      "peak": "Tokens de pointe",
+      "longestChat": "Discussion la plus longue",
+      "currentStreak": "Série actuelle",
+      "maxStreak": "Plus longue série"
+    },
+    "units": {
+      "days": "jours",
+      "hours": "h",
+      "minutes": "min",
+      "tokens": "tokens"
+    },
+    "activity": {
+      "title": "Activité des tokens",
+      "daily": "Quotidien",
+      "weekly": "Hebdomadaire",
+      "cumulative": "Cumulé"
+    },
+    "range": {
+      "label": "Période",
+      "d7": "7 derniers jours",
+      "d30": "30 derniers jours"
+    },
+    "trend": {
+      "title": "Tendance quotidienne des tokens"
+    },
+    "models": {
+      "title": "Utilisation par modèle",
+      "other": "Autres modèles"
+    },
+    "unknownModel": "Modèle inconnu"
+  },
+  "webSearch": {
+    "section": "Recherche et récupération web",
+    "desc": "Choisissez des fournisseurs distincts pour la recherche et la récupération. « Auto » suit les capacités du modèle courant et ne change jamais silencieusement de fournisseur.",
+    "search": {
+      "label": "Fournisseur de recherche",
+      "hint": "Désactivé : le modèle ne voit pas l'outil web_search ; la récupération web reste disponible."
+    },
+    "searchOptions": {
+      "auto": "Auto (suivre le modèle courant)",
+      "providerNative": "Recherche intégrée du fournisseur",
+      "off": "Désactiver la recherche web",
+      "cloud": "Lingxi Cloud"
+    },
+    "fetch": {
+      "label": "Fournisseur de récupération",
+      "hint": "DeepSeek Fetch API fonctionne avec la clé ci-dessous ; sans elle, le modèle courant doit être DeepSeek."
+    },
+    "fetchOptions": {
+      "auto": "Auto (DeepSeek via API, sinon local)",
+      "cloud": "Lingxi Cloud",
+      "local": "Local"
+    },
+    "originalQuestion": {
+      "label": "Envoyer la question d'origine",
+      "hint": "Envoyer la dernière question de l'utilisateur (128 caractères max) avec les recherches DeepSeek pour de meilleurs résultats."
+    }
+  },
+  "agents": {
+    "section": "Sous-agents",
+    "desc": "Sous-agents, limite de parallélisme et prompts par agent principal. Les nouveaux sous-agents sont écrits dans l'architecture correspondante et reliés par défaut à l'agent principal.",
+    "limit": {
+      "label": "Parallèle"
+    },
+    "add": "Ajouter un sous-agent",
+    "addTitle": "Ajouter un sous-agent",
+    "editTitle": "Modifier le prompt du sous-agent",
+    "name": "Nom",
+    "namePlaceholder": "ex. : Réviseur sécurité",
+    "roleLabel": "Rôle",
+    "promptLabel": "Prompt",
+    "promptHint": "Laisser vide pour utiliser le prompt intégré du rôle.",
+    "added": "Ajouté et relié à l'agent principal",
+    "saved": "Prompt enregistré",
+    "editPrompt": "Modifier le prompt",
+    "customPrompt": "Personnalisé",
+    "loading": "Chargement…",
+    "empty": "Aucun sous-agent"
+  }
+}

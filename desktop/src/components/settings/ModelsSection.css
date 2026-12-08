@@ -1,0 +1,466 @@
+.mc-models {
+  display: flex;
+  flex-direction: column;
+}
+.mc-models__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.mc-models__count {
+  font-size: var(--fs-caption);
+  color: var(--fg-subtle);
+}
+.mc-models__count strong {
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+}
+.mc-models__empty {
+  margin: 0;
+  padding: 26px 16px;
+  font-size: var(--fs-base);
+  color: var(--fg-subtlest);
+  text-align: center;
+}
+
+/* 按服务商分组：组头一行，模型行只显示品牌 Logo + 模型名 + 操作 */
+.mc-models__groups {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 6px;
+}
+.mc-models__group {
+  padding: 4px 8px 6px;
+}
+.mc-models__group + .mc-models__group {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.mc-models__grouphead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 2px;
+}
+.mc-models__groupname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--fg);
+}
+.mc-models__groupcount {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--fg-subtle);
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  text-align: center;
+}
+.mc-models__groupedit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.mc-models__groupedit:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+.mc-models__managed {
+  flex: none;
+  display: inline-flex;
+  margin-left: auto;
+}
+.mc-models__grouplist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0 8px;
+}
+.mc-models__modelrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-models__modelrow:hover {
+  background: var(--surface);
+}
+.mc-models__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+.mc-models__name .mc-truncate {
+  min-width: 0;
+}
+.mc-models__rowactions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- 服务商选择器 ---- */
+.mc-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+  /* 撑满弹窗剩余高度，列表在内部滚动，底部不留下空白 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* 滚动条出现时不再挤掉卡片宽度 */
+  scrollbar-gutter: stable;
+  /*
+   * 滚动性能：让 grid 自己成为合成器滚动层 —— 滚动只做位移，
+   * 不再每帧对移动中的 65 张卡片重做 superellipse 非矩形裁剪 + 重绘
+   * （同 AppShell.css:31-37 记录的 107→70fps 问题）。
+   * scroll-position 不建立层叠上下文 / 包含块（与 transform 不同），定位语义不变。
+   */
+  will-change: scroll-position;
+  /* 布局/样式失效只落在 grid 内部，不外溢触发弹窗面板整块重排重绘。
+     刻意不含 paint：paint containment 会让元素成为背板根，壁纸模式下卡片玻璃会被永久摘掉。 */
+  contain: layout style;
+  /* 滚到底不把滚轮链给（高度固定、本来不滚的）弹窗面板，少一次无效滚动与事件 */
+  overscroll-behavior: contain;
+}
+/* 滚动期间卡片 hover 过渡改瞬切：指针压在列表上滚动时，卡片逐张从光标下经过，
+   每张都会开局一次 160ms 底色过渡，滚动时等于连环重绘。悬停变色本身保留，
+   只是不做淡入 —— 运动中不可辨（data-scrolling 由 ProviderPickerDialog 打点）。 */
+.mc-picker__grid[data-scrolling="true"] .mc-picker__item {
+  transition: none;
+}
+.mc-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.mc-picker__item:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+}
+/* 自定义服务商入口：虚线框 + 透明底，和内置目录区分开 */
+.mc-picker__item--custom {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.mc-picker__item--custom:hover {
+  background: var(--surface-hover);
+  border-color: var(--fg-subtle);
+}
+.mc-picker__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.mc-picker__name {
+  font-size: var(--fs-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-picker__meta {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+}
+
+/* ---- 模型表单 ---- */
+.mc-modelform__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 16px;
+}
+.mc-modelform__grid > .mc-field--full {
+  grid-column: 1 / -1;
+}
+.mc-modelform__error {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--danger-surface);
+  color: var(--danger);
+  font-size: var(--fs-caption);
+}
+.mc-modalfields__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-modalfields__grouplabel {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--fg-subtle);
+}
+.mc-modalfields__checks {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-base);
+  color: var(--fg);
+  cursor: pointer;
+}
+.mc-check--locked {
+  color: var(--fg-subtle);
+  cursor: not-allowed;
+}
+
+/* ---- 推理档位编辑器 ---- */
+.mc-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mc-levels__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--fs-caption);
+}
+.mc-levels__chip > span {
+  white-space: nowrap;
+}
+.mc-levels__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+.mc-levels__remove:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-levels__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-subtle);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+.mc-levels__add:hover {
+  color: var(--fg);
+  border-color: var(--fg-subtle);
+}
+
+/* ---- 模型表单补充 ---- */
+.mc-modelform__provider {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  corner-shape: superellipse(1.5);
+  background: var(--input-fill);
+  color: var(--fg);
+  font-size: var(--fs-base);
+}
+.mc-modelform__id {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtlest);
+  flex-shrink: 0;
+}
+
+/* ---- 高级设置（默认折叠）---- */
+.mc-modelform__advanced {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.mc-modelform__advancedtoggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  margin: -2px -8px 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+.mc-modelform__advancedtoggle:hover {
+  background: var(--surface-hover);
+}
+.mc-modelform__advancedchevron {
+  color: var(--fg-subtle);
+  transition: transform var(--dur) var(--ease);
+}
+.mc-modelform__advancedchevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+.mc-modelform__advancedhint {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-normal);
+  color: var(--fg-subtlest);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-modelform__advancedbody {
+  margin-top: 14px;
+}
+
+/* ---- 归档分区 ---- */
+.mc-archivelist__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 26px 16px;
+  font-size: var(--fs-base);
+  color: var(--fg-subtlest);
+}
+
+
+/* ---- 服务商弹层里的模型行：一行一个模型，设置/删除在行尾 ---- */
+.mc-modelrows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mc-modelrows__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mc-modelrows__toolbar {
+  display: flex;
+  gap: 8px;
+}
+.mc-modelrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 图标按钮对齐输入框的 34px 高度，避免行尾两个按钮比输入框矮一截 */
+.mc-modelrow .mc-iconbtn {
+  width: 34px;
+  height: 34px;
+}
+.mc-modelrow__id {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* 获取模型列表：可滚动的多选清单 */
+.mc-fetchmodels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 4px 2px;
+}
+.mc-fetchmodels .mc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* 行内输入框不渲染标签（TextField 的 label 是空串占位），否则整行被空标签撑高、图标按钮会偏上 */
+.mc-modelrow .mc-field__label {
+  display: none;
+}
+/* 模型行：勾选框 + 模型 ID + 最大上下文 + 设置/删除（视觉由 ui/Checkbox 统一） */
+.mc-modelrow__check {
+  flex: none;
+}
+.mc-modelrow__context {
+  flex: 0 0 110px;
+}
+
+/* 云端模型元信息：延迟 / 倍率 / 不可用 */
+.mc-models__meta {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+  color: var(--fg-subtlest);
+  font-variant-numeric: tabular-nums;
+}
+.mc-models__down {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--danger);
+  border: 1px solid color-mix(in oklab, var(--danger) 40%, transparent);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 16px;
+}

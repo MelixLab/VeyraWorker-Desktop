@@ -1,0 +1,905 @@
+{
+  "language": {
+    "section": "Idioma",
+    "title": "Idioma de la interfaz",
+    "description": "Elige el idioma de la interfaz de VeyraWorker. El cambio se aplica de inmediato, sin reiniciar.",
+    "system": "Idioma del sistema"
+  },
+  "speech": {
+    "section": "Tono",
+    "field": "Tono de respuesta",
+    "desc": "Elige el estilo de tono de las respuestas de la IA. Los cambios se aplican de inmediato.",
+    "options": {
+      "normal": "Normal",
+      "tafei": "永雏塔菲",
+      "dazui": "大嘴"
+    }
+  },
+  "progressPill": {
+    "field": "Píldora de información sobre el cuadro de texto",
+    "desc": "Cuándo se oculta la cápsula de estado sobre el cuadro de entrada: tras el commit o al terminar el turno.",
+    "options": {
+      "commit": "Ocultar tras el commit",
+      "turn-end": "Ocultar al terminar el turno"
+    }
+  },
+  "nav": {
+    "heading": "Configuración",
+    "ariaLabel": "Secciones de configuración",
+    "back": "Volver al chat"
+  },
+  "sections": {
+    "general": "General",
+    "appearance": "Apariencia",
+    "shortcuts": "Atajos",
+    "models": "Modelos",
+    "memory": "Memoria",
+    "archive": "Archivo",
+    "about": "Acerca de",
+    "island": "AI 悬浮岛",
+    "projects": "Proyectos",
+    "hooks": "Hooks",
+    "dataImport": "Importar datos",
+    "rules": "Reglas",
+    "worktree": "Worktrees",
+    "learning": "Aprendizaje autónomo",
+    "rewind": "Reversión de sesión",
+    "sandbox": "Sandbox",
+    "approvals": "Reglas de aprobación",
+    "storage": "Almacenamiento",
+    "connections": "Conexiones",
+    "usage": "Uso",
+    "webSearch": "Búsqueda web",
+    "agents": "Subagentes"
+  },
+  "close": {
+    "section": "Cierre de la ventana",
+    "field": "Al cerrar la ventana",
+    "desc": "Qué ocurre al cerrar la ventana principal: preguntar cada vez, ocultar en la bandeja del sistema y seguir en segundo plano, o salir.",
+    "options": {
+      "ask": "Preguntar",
+      "tray": "A la bandeja",
+      "quit": "Salir"
+    }
+  },
+  "update": {
+    "section": "Actualizaciones",
+    "field": "Descargar actualizaciones en segundo plano",
+    "desc": "Las nuevas versiones se descargan en segundo plano; al terminar aparece un botón de reinicio abajo a la izquierda de la barra lateral para instalar."
+  },
+  "appearance": {
+    "themeSection": "Tema",
+    "themeField": "Tema de color",
+    "themeDesc": "«Sistema» sigue en tiempo real la configuración clara / oscura de Windows. El cambio se aplica al instante, sin reiniciar.",
+    "paletteSection": "Paleta de colores",
+    "paletteDesc": "Elige el color de acento y el tono del lienzo. Claro y oscuro se ajustan por separado, así que se adaptan solos al cambiar de modo.",
+    "backgroundSection": "Fondo personalizado",
+    "backgroundDesc": "Imágenes o vídeos como fondo detrás de todos los paneles. Importa varios a la vez, recórrelos en las pestañas « Imagen / Vídeo » y haz clic para cambiar; la presentación los alterna automáticamente. Los vídeos se reproducen sin sonido; cuanto menor sea la opacidad de los paneles, más se verá el fondo, a costa de la legibilidad.",
+    "backgroundEnable": "Fondo personalizado",
+    "backgroundImage": "Imagen",
+    "backgroundVideo": "Vídeo",
+    "backgroundAdd": "Importar…",
+    "backgroundRemove": "Quitar",
+    "backgroundEmpty": "Aún no hay nada en esta pestaña: pulsa « Importar »",
+    "backgroundCount": "{{count}} elementos",
+    "backgroundCarousel": "Presentación",
+    "backgroundSound": "Sonido del vídeo",
+    "backgroundInterval": "Intervalo",
+    "backgroundSeconds": "{{count}} s",
+    "backgroundMinutes": "{{count}} min",
+    "backgroundOpacity": "Opacidad del fondo",
+    "backgroundBrightness": "Brillo",
+    "backgroundBlur": "Desenfoque",
+    "backgroundPanel": "Opacidad de los paneles",
+    "palette": {
+      "classic": "Clásico",
+      "lava": "Naranja lava",
+      "bee": "Amarillo abeja",
+      "mint": "Verde menta",
+      "parchment": "Pergamino",
+      "harmony": "Azul armonía"
+    },
+    "theme": {
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
+    "fontSection": "Fuentes",
+    "fontDesc": "La «fuente de la interfaz» se aplica al chat, la barra lateral y demás texto; la «fuente del código» a los bloques de código, los diff y otro texto monoespaciado. Elige una fuente del sistema o importa un archivo local (ttf / otf / woff / woff2). El cambio se aplica al instante.",
+    "importField": "Importar fuente",
+    "importButton": "Importar fuente…",
+    "uiFont": "Fuente de la interfaz",
+    "codeFont": "Fuente del código",
+    "defaultFont": "Predeterminada",
+    "fontsLoading": "Leyendo las fuentes del sistema… haz clic para reintentar",
+    "imported": "{{name}} (importada)"
+  },
+  "shortcuts": {
+    "title": "Atajos",
+    "description": "Lista de atajos de teclado.",
+    "ctrlHint": "En macOS, ⌘ sustituye a Ctrl",
+    "items": {
+      "search": "Búsqueda en todas las conversaciones",
+      "quickOpen": "Apertura rápida de archivos",
+      "sideChat": "Chat lateral",
+      "terminal": "Terminal",
+      "send": "Enviar mensaje",
+      "commit": "Confirmar cambios de Git"
+    }
+  },
+  "memory": {
+    "scope": {
+      "user": "Memoria personal",
+      "project": "Memoria del proyecto"
+    },
+    "descUser": "Memoria a largo plazo que se conserva entre espacios de trabajo: tus preferencias, flujos habituales y experiencia. Se guarda en ~/.veyraworker/memory/; el índice se inyecta al empezar cada conversación nueva y la IA lee y escribe según necesite con las herramientas de memoria.",
+    "descProject": "Memoria exclusiva del espacio de trabajo actual, guardada en .veyraworker/memory/ del proyecto (fuera de git).",
+    "descProjectNamed": "Memoria exclusiva del espacio de trabajo actual ({{workspace}}), guardada en .veyraworker/memory/ del proyecto (fuera de git).",
+    "count_one": "{{count}} memoria guardada",
+    "count_other": "{{count}} memorias guardadas",
+    "count_few": "{{count}} memorias guardadas",
+    "count_many": "{{count}} memorias guardadas",
+    "create": "Nueva memoria",
+    "empty": "Todavía no hay memorias: cuando la IA aprende algo que conviene recordar en una conversación, lo guarda aquí; también puedes crearlas a mano.",
+    "clickToEdit": "Haz clic para editar",
+    "noDescription": "(sin descripción)",
+    "deleteAria": "Eliminar {{name}}",
+    "confirmDeleteAria": "Confirmar la eliminación de {{name}}",
+    "editTitle": "{{scope}} · Editar {{name}}",
+    "createTitle": "{{scope}} · Nueva memoria",
+    "editorDesc": "Edita el texto Markdown original; la descripción del frontmatter pasa al índice MEMORY.md (surte efecto en conversaciones nuevas).",
+    "name": "Nombre",
+    "namePlaceholder": "kebab-case, p. ej. docker-cli",
+    "nameHint": "Se guardará como <nombre>.md",
+    "nameRule": "El nombre va en minúsculas kebab-case (letras, dígitos, guiones), con 64 caracteres como máximo",
+    "saved": "{{scope}}: «{{name}}» guardada",
+    "deleted": "{{scope}}: «{{name}}» eliminada",
+    "loadFailed": "No se pudo cargar la memoria",
+    "readFailed": "No se pudo leer la memoria",
+    "saveFailed": "No se pudo guardar la memoria",
+    "deleteFailed": "No se pudo eliminar la memoria",
+    "toggleTitle": "Destilación automática de memoria",
+    "toggleDesc": "Tras cada turno, una petición ligera en segundo plano repasa la conversación nueva y guarda en la memoria lo que merece recordarse a largo plazo (preferencias, correcciones, decisiones del proyecto). Al desactivarla, solo quedan las entradas manuales y lo que la propia IA escriba con sus herramientas de memoria.",
+    "toggleField": "Destilar memoria al terminar cada turno",
+    "toggleFailed": "No se pudo guardar el interruptor",
+    "clearAction": "Eliminar todo",
+    "clearConfirm": "¿Eliminar todo?",
+    "clearDone": "Se eliminaron todos los recuerdos",
+    "clearFailed": "No se pudieron borrar los recuerdos"
+  },
+  "archive": {
+    "section": "Archivo",
+    "desc": "Las conversaciones archivadas no aparecen en la lista y se pueden restaurar cuando quieras. Para archivar, pasa el cursor por encima de una conversación y haz clic en el icono de archivar de la derecha. Borrar elimina el propio historial y no se puede deshacer.",
+    "empty": "No hay conversaciones archivadas",
+    "item": "Conversación · {{when}}",
+    "unknownTime": "hora desconocida",
+    "deleteAll": "Borrar todo",
+    "confirmDeleteAll": "¿Borrar todo?",
+    "deleteAria": "Borrar {{name}} definitivamente",
+    "confirmDeleteAria": "Borrar {{name}} definitivamente"
+  },
+  "about": {
+    "loading": "Leyendo la información de la versión…",
+    "version": "Versión",
+    "newVersion": "Nueva versión disponible",
+    "checking": "Comprobando…",
+    "check": "Comprobar versión",
+    "author": "Autor",
+    "repo": "Repositorio",
+    "openInBrowser": "Abrir en el navegador",
+    "upToDate": "Ya tienes la última versión",
+    "checkFailed": "Error al comprobar la versión: {{error}}",
+    "license": "Licencia",
+    "basedOn": "Basado en",
+    "legalNotice": "VeyraWorker es una obra derivada de VeyraWorker y se distribuye bajo la GNU General Public License v3.0 o posterior (GPL-3.0-or-later). El proyecto original es copyright de MuLiuSaMa. Las modificaciones de este proyecto se publican bajo la misma licencia.",
+    "architecture": "Un agente de escritorio impulsado por modelos de IA."
+  },
+  "confirm": {
+    "deleteTitle": "¿Eliminar?",
+    "deleteMessage": "«{{name}}» se eliminará de forma permanente.",
+    "clearTitle": "¿Eliminar todo?",
+    "clearMessage": "Esto borra todos los registros y no se puede deshacer."
+  },
+  "actions": {
+    "add": "Añadir",
+    "cancel": "Cancelar",
+    "confirmDelete": "Confirmar eliminación",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "restore": "Restaurar",
+    "save": "Guardar",
+    "saving": "Guardando…"
+  },
+  "projects": {
+    "desc": "Gestiona los espacios de trabajo añadidos. Al añadir un proyecto se inicia un nuevo chat en esa carpeta; al quitarlo solo se oculta de la lista, los chats y archivos no se eliminan.",
+    "add": "Añadir proyecto",
+    "empty": "Aún no hay espacios de trabajo añadidos.",
+    "removeTitle": "Quitar proyecto",
+    "removeMessage": "¿Quitar «{{name}}»? Solo se ocultará de la lista; los chats y archivos no se eliminan.",
+    "removeConfirm": "Quitar",
+    "batchManage": "Gestionar",
+    "batchCancel": "Cancelar",
+    "batchRemove": "Quitar seleccionados",
+    "batchRemoveCount": "Quitar seleccionados · {{count}}",
+    "batchSelectAll": "Seleccionar todo",
+    "batchSelected": "{{count}} seleccionados",
+    "batchRemoveTitle": "Quitar proyectos seleccionados",
+    "batchRemoveMessage": "¿Quitar los {{count}} proyectos seleccionados? Solo se ocultan de la lista; los chats y archivos no se tocan.",
+    "batchActiveHint": "El proyecto actual no se puede quitar"
+  },
+  "models": {
+    "section": "Modelos",
+    "desc": "Añade aquí los proveedores de modelos y escribe el nombre del modelo que quieras usar.",
+    "count_one": "{{count}} modelo configurado",
+    "count_other": "{{count}} modelos configurados",
+    "count_few": "{{count}} modelos configurados",
+    "count_many": "{{count}} modelos configurados",
+    "add": "Añadir modelo",
+    "empty": "Todavía no hay modelos configurados. Empieza con «Añadir modelo».",
+    "managedBadge": "Gestionado por magpie",
+    "managedHint": "Estos modelos provienen de magpie. Reinicia VeyraWorker tras conectar o desconectar magpie. El estado de activación y el esfuerzo de razonamiento se conservan.",
+    "deleteTitle": "Eliminar proveedor",
+    "deleteMessage": "¿Eliminar \"{{name}}\"? Tendrás que configurarlo de nuevo para poder usarlo.",
+    "deleteGroupAria": "Eliminar proveedor {{name}}",
+    "deleteGroupTitle": "Eliminar proveedor",
+    "deleteGroupMessage": "¿Eliminar «{{name}}» y sus {{count}} modelos? Tendrás que configurarlo de nuevo para poder usarlo.",
+    "restartTitle": "Guardar reinicia el servicio local",
+    "restartMessage": "Los cambios de modelos reinician el servicio agent local e interrumpen el turno en curso. ¿Guardar igualmente?",
+    "restartConfirm": "Guardar igualmente",
+    "editGroup": "Editar proveedor",
+    "colModel": "Modelo",
+    "colProvider": "Proveedor",
+    "colActions": "Acciones",
+    "active": "Actual",
+    "enableAria": "Activar {{name}}",
+    "levels": "Niveles de razonamiento",
+    "levelRemoveAria": "Quitar {{level}}",
+    "levelRemoveTitle": "Quitar este nivel",
+    "levelsAuto": "Déjalo vacío para deducirlo del nombre del modelo (ahora {{levels}})",
+    "levelsManual": "Especificado manualmente. Vacía todos los niveles para volver a deducirlos del nombre del modelo.",
+    "modalityOptions": {
+      "text": "Texto",
+      "image": "Imagen",
+      "pdf": "PDF"
+    },
+    "ttlOptions": {
+      "fiveMinutes": "5 minutos (predeterminado)",
+      "auto": "Automático (según el ritmo de la conversación)",
+      "oneHour": "1 hora (TTL largo de Anthropic)"
+    },
+    "summaryOptions": {
+      "none": "No enviar (ahorra tokens)",
+      "auto": "Automático",
+      "concise": "Conciso",
+      "detailed": "Detallado"
+    },
+    "compactionOptions": {
+      "auto": "Automático (puntos de acceso oficiales)",
+      "on": "Forzar (puertas de enlace compatibles)",
+      "off": "Desactivado (solo resúmenes locales)"
+    },
+    "authOptions": {
+      "protocolDefault": "Predeterminado del protocolo (Anthropic x-api-key / OpenAI Bearer)",
+      "bearer": "Authorization: Bearer",
+      "azureKey": "Encabezado api-key (Azure OpenAI)",
+      "bedrockKey": "Bedrock-API-Key (Amazon Bedrock)",
+      "none": "Sin encabezado de autenticación (inferencia local / ya incluido en los encabezados)"
+    },
+    "picker": {
+      "title": "Añadir proveedor de modelos",
+      "desc": "Elige el proveedor y escribe el nombre del modelo; el formato de API se puede cambiar más adelante. ¿No lo encuentras? Usa «Proveedor personalizado» y rellena el punto de acceso.",
+      "search": "Buscar",
+      "searchPlaceholder": "Busca por nombre o id, p. ej. deepseek",
+      "custom": "Proveedor personalizado",
+      "customMeta": "Introduce el punto de acceso y la clave a mano",
+      "needEndpoint": "Punto de acceso obligatorio",
+      "noMatch": "Ningún proveedor coincide — prueba «Proveedor personalizado»"
+    },
+    "form": {
+      "addTitle": "Añadir modelo · {{name}}",
+      "editTitle": "Editar modelo",
+      "desc": "El proveedor ya está elegido: configura ahora el modelo. Las claves de API se guardan en este equipo (cifradas con las credenciales de Windows) y no salen de él.",
+      "customProviderName": "Proveedor personalizado",
+      "providerName": "Nombre del proveedor",
+      "providerNamePlaceholder": "Por ejemplo, My Provider",
+      "providerNameHint": "Se muestra en la columna Proveedor de la lista de modelos",
+      "provider": "Proveedor",
+      "apiFormat": "Formato de API",
+      "apiFormatAuto": "Detectado desde la URL de solicitud; elegirlo a mano desactiva la detección",
+      "apiFormatDesc": "Decide a qué punto de acceso va la petición y cómo se construye el cuerpo; se detecta desde la URL",
+      "baseUrl": "URL de solicitud",
+      "baseUrlHint": "Escribe la URL raíz y el formato de API se detecta solo; la ruta se añade según el formato",
+      "modelId": "ID del modelo",
+      "modelIdPlaceholder": "Por ejemplo, deepseek-chat",
+      "modelIdHint": "El identificador de la documentación del proveedor; obligatorio. Un mismo ID puede configurarse varias veces (con otra URL o clave).",
+      "displayName": "Nombre para mostrar del modelo",
+      "displayNamePlaceholder": "Vacío = mostrar el ID del modelo",
+      "displayNameHint": "Solo afecta a la interfaz y no puede repetir un modelo existente",
+      "apiKey": "Clave de API",
+      "apiKeySaved": "Guardada — déjala vacía para no cambiarla",
+      "contextWindow": "Ventana de contexto",
+      "contextWindowHint": "Se deduce del nombre del modelo si está vacío; admite la notación 256K / 1M",
+      "maxOutput": "Salida máxima",
+      "maxOutputHint": "Se deduce del nombre del modelo si está vacía: cuántos tokens puede producir una respuesta",
+      "modalities": "Modalidades de entrada",
+      "requiredTag": " (obligatorio)",
+      "modalityHint": "La capacidad de imagen se deduce del nombre del modelo; el PDF solo viaja por los protocolos Anthropic / Responses. Conserva al menos la modalidad de texto.",
+      "advanced": "Configuración avanzada",
+      "advancedHint": "Esfuerzo de razonamiento / TTL de caché / niveles de razonamiento / autenticación y personalización de peticiones — vacío = valores predeterminados",
+      "reasoningEffort": "Esfuerzo de razonamiento",
+      "reasoningEffortHint": "Se envía como reasoning_effort",
+      "reasoningEffortRecommended": "Vacío = enviar {{level}} (el proveedor no expone el nivel por defecto)",
+      "thinkingBudget": "Presupuesto de pensamiento",
+      "thinkingBudgetPlaceholder": "Vacío = sigue el esfuerzo de razonamiento",
+      "thinkingBudgetHint": "thinking.budget_tokens; se ajusta automáticamente por debajo de max_tokens",
+      "cacheTtl": "TTL de caché",
+      "cacheTtlHint": "Escribir con 1 h cuesta el doble; «Automático» y 1 h solo funcionan en puntos de acceso con TTL largo comprobado, el resto vuelve a 5 m",
+      "reasoningSummary": "Resumen del razonamiento",
+      "reasoningSummaryHint": "Solo el protocolo Responses; los resúmenes se cobran como salida",
+      "nativeCompaction": "Compactación en el servidor",
+      "nativeCompactionHint": "Que el proveedor comprima el historial ahorra una petición de resumen completo",
+      "authStyle": "Método de autenticación",
+      "authStyleHint": "Con el predeterminado basta para la mayoría; Azure / Bedrock exigen su opción",
+      "extraHeaders": "Encabezados adicionales",
+      "extraHeadersHint": "Un «nombre: valor» por línea; las líneas con # son comentarios. Por ejemplo el HTTP-Referer de OpenRouter",
+      "extraBody": "Cuerpo de petición adicional",
+      "extraBodyHint": "Objeto JSON que se fusiona en el nivel superior del cuerpo. Por ejemplo {\"enable_thinking\": false} en Qwen",
+      "models": "Modelos",
+      "addModel": "Añadir ID de modelo",
+      "fetchModels": "Obtener lista de modelos",
+      "fetching": "Obteniendo…",
+      "fetchTitle": "Seleccionar modelos para añadir",
+      "fetchHint": "Solo los modelos marcados se añaden a la lista de arriba.",
+      "fetchEmpty": "No se devolvió ningún modelo.",
+      "fetchFailed": "No se pudo obtener la lista de modelos: {{message}}",
+      "fetchAdded": "Ya añadido",
+      "fetchAdd": "Añadir selección ({{count}})",
+      "modelSettings": "Ajustes del modelo",
+      "modelSettingsDesc": "Solo afecta a este modelo; la URL, la clave y el protocolo se configuran arriba.",
+      "modelsRequired": "Añade al menos un modelo.",
+      "contextDefault": "Valor por defecto del modelo"
+    },
+    "error": {
+      "providerNameRequired": "El nombre del proveedor no puede estar vacío",
+      "modelRequired": "El ID del modelo no puede estar vacío",
+      "duplicateName": "El nombre para mostrar «{{name}}» ya está configurado",
+      "baseUrlRequired": "La URL de solicitud no puede estar vacía",
+      "contextFormat": "Formato de ventana de contexto no válido; usa algo como 128k o 1M",
+      "maxOutputFormat": "Formato de salida máxima no válido; usa algo como 32k",
+      "extraBodyObject": "El cuerpo de petición adicional debe ser un objeto JSON",
+      "extraBodyJson": "El cuerpo de petición adicional no es JSON válido: {{message}}",
+      "headerLine": "Línea de encabezado no válida: {{line}}"
+    }
+  },
+  "island": {
+    "section": "AI 悬浮岛",
+    "field": "启用悬浮岛",
+    "desc": "Una cápsula en la parte superior central de la pantalla muestra todas las sesiones en curso; al pasar el cursor se expande en una mini ventana de chat para responder o detener una tarea.",
+    "model": {
+      "field": "Modelo de la isla",
+      "desc": "Los mensajes enviados desde la isla flotante cambian primero la sesión de destino a este modelo (se aplica a los próximos turnos; el turno en curso no se ve afectado, el cambio de modelo en la ventana principal tiene prioridad); si está vacío o no disponible, se mantiene el modelo actual de la sesión.",
+      "followMain": "Seguir el modelo de la sesión",
+      "saveFailed": "No se pudo guardar el modelo de la isla"
+    }
+  },
+  "hooks": {
+    "loading": "Cargando la configuración de hooks…",
+    "error": "No se pudo cargar la configuración de hooks: {{error}}",
+    "retry": "Reintentar",
+    "saving": "Reiniciando el servicio Agent para aplicar los hooks…",
+    "import": {
+      "section": "Importar hooks de Claude Code",
+      "description": "Lee ~/.claude/settings.json y las configuraciones .claude del espacio de trabajo. Las del espacio de trabajo no se ejecutan por defecto.",
+      "master": "Activar hooks",
+      "masterHint": "Cargar y ejecutar la configuración de hooks de Claude Code; desactivada se muestra solo para lectura y nunca se ejecuta.",
+      "workspace": "Incluir la configuración .claude del espacio de trabajo",
+      "workspaceHint": "Si se ejecutan los hooks de .claude/settings*.json del espacio de trabajo; desactivado, solo se ejecuta la configuración de ~/.claude.",
+      "workspaceWarning": "Los hooks del espacio de trabajo provienen de archivos del repositorio y pueden contener comandos maliciosos. Actívalos solo si confías en este repositorio.",
+      "disabledNote": "Los hooks están desactivados. Activa el interruptor de arriba para ejecutar comandos."
+    },
+    "configured": {
+      "section": "Hooks configurados",
+      "description": "Resumen de solo lectura. Abre el archivo de configuración para editar.",
+      "empty": "No hay hooks de Claude Code configurados.",
+      "eventCount": "{{count}} comando(s)",
+      "matcher": "coincide con {{matcher}}",
+      "timeout": "tiempo de espera {{seconds}} s",
+      "layer": {
+        "user": "Usuario",
+        "project": "Espacio de trabajo",
+        "local": "Espacio de trabajo local"
+      },
+      "layerUnknown": "Ruta desconocida",
+      "excluded": "No se ejecuta",
+      "open": "Abrir para editar",
+      "missing": "Archivo no encontrado",
+      "fileCount": "{{count}} comando(s)",
+      "missingToast": "Archivo no encontrado: {{path}}",
+      "openError": "No se pudo abrir el archivo: {{error}}",
+      "unsupported": "Eventos no puenteados: {{events}}"
+    },
+    "runMode": {
+      "section": "Modo de ejecución de comandos de hook",
+      "description": {
+        "auto": "Ejecutar comandos de hook automáticamente; `ask`/`deny` de PreToolUse siguen aplicándose.",
+        "ask": "Preguntar antes de la primera ejecución de cada comando de hook en una sesión; rechazar solo omite ese comando."
+      },
+      "field": "Modo de ejecución",
+      "options": {
+        "auto": "Ejecutar automáticamente",
+        "autoDesc": "Sin confirmación adicional; seguir la configuración del hook",
+        "ask": "Preguntar cada vez",
+        "askDesc": "Confirmar cada comando una vez por sesión"
+      }
+    },
+    "confirm": {
+      "title": "¿Reiniciar el servicio Agent?",
+      "message": "Hay un turno en ejecución. Guardar los ajustes de hooks lo interrumpirá.",
+      "confirm": "Guardar y reiniciar"
+    }
+  },
+  "dataImport": {
+    "title": "Importar datos",
+    "desc": "Importa contenido nuevo de otras apps; sin sincronización automática y sin modificar los datos de origen.",
+    "fromApps": "Importar de otras apps",
+    "redetect": "Volver a detectar",
+    "loading": "Detectando apps importables…",
+    "error": "Detección fallida: {{error}}",
+    "retry": "Reintentar",
+    "app": {
+      "qoder": "Qoder CN IDE (Quest)",
+      "qoderintl": "Qoder (International)",
+      "workbuddy": "WorkBuddy",
+      "workbuddyai": "WorkBuddyAI",
+      "zcode": "ZCode",
+      "opencode": "OpenCode",
+      "dsh": "DeepSeek Harness",
+      "codex": "Codex"
+    },
+    "notDetected": "No detectado",
+    "selected": "{{count}} seleccionados",
+    "import": "Importar datos",
+    "importing": "Importando…",
+    "groups": {
+      "mcp": "Conectores MCP",
+      "memory": "Memoria",
+      "skills": "Skills",
+      "tasks": "Conversaciones"
+    },
+    "groupEmpty": "Ninguno",
+    "result": {
+      "imported": "{{count}} importados",
+      "skipped": "{{count}} ya presentes",
+      "failed": "{{count}} fallidos, clic para ver",
+      "mcpReloaded": "Conectores MCP actualizados y reconectados"
+    },
+    "progress": "Importando {{done}}/{{total}}"
+  },
+  "rules": {
+    "importSection": "Importar ajustes",
+    "agents": {
+      "label": "Incluir AGENTS.md en el contexto",
+      "hint": "El agente lee AGENTS.md desde la raíz del espacio de trabajo y lo añade al contexto."
+    },
+    "claude": {
+      "label": "Incluir CLAUDE.md en el contexto",
+      "hint": "El agente lee CLAUDE.md y CLAUDE.local.md desde la raíz del espacio de trabajo y los añade al contexto."
+    },
+    "title": "Reglas",
+    "hint": "Crea y gestiona reglas que el agente sigue durante el chat.",
+    "refresh": "Actualizar reglas",
+    "create": "Crear",
+    "empty": "Aún no hay reglas",
+    "emptyHint": "Haz clic en Crear para añadir tu primera regla",
+    "noWorkspace": "Selecciona primero un espacio de trabajo",
+    "noWorkspaceHint": "Las reglas se guardan en el directorio .veyraworker/rules del proyecto.",
+    "clickToEdit": "Haz clic para editar esta regla",
+    "deleteAria": "Eliminar la regla «{{name}}»",
+    "confirmDeleteAria": "Eliminar la regla «{{name}}»",
+    "createTitle": "Nueva regla",
+    "editTitle": "Editar la regla «{{name}}»",
+    "editorDesc": "Las reglas se inyectan en el prompt del sistema con el proyecto. Se admite Markdown.",
+    "name": "Nombre de la regla",
+    "namePlaceholder": "p. ej., code-style",
+    "nameHint": "Letras minúsculas, dígitos y guiones, p. ej., code-style",
+    "nameRule": "Usa letras minúsculas, dígitos y guiones; no empieces ni termines con un guion.",
+    "content": "Contenido de la regla",
+    "contentPlaceholder": "p. ej., cada función nueva necesita JSDoc; no edites generated/.",
+    "loadFailed": "No se pudieron cargar las reglas",
+    "readFailed": "No se pudo leer la regla",
+    "saveFailed": "No se pudo guardar la regla",
+    "deleteFailed": "No se pudo eliminar la regla",
+    "saved": "Regla «{{name}}» guardada",
+    "deleted": "Regla «{{name}}» eliminada"
+  },
+  "worktree": {
+    "create": {
+      "section": "Creación y limpieza"
+    },
+    "root": {
+      "label": "Directorio raíz de árboles de trabajo",
+      "hint": "Déjalo vacío para usar la ubicación predeterminada. Los cambios se aplican al reiniciar la aplicación.",
+      "choose": "Elegir carpeta"
+    },
+    "fetch": {
+      "label": "Obtener siempre el upstream antes de crear un árbol de trabajo",
+      "hint": "Obtener el upstream primero; se omite sin conexión o sin remoto."
+    },
+    "cleanup": {
+      "label": "Eliminar automáticamente los árboles de trabajo antiguos",
+      "hint": "Guarda primero una instantánea de recuperación."
+    },
+    "maxKeep": {
+      "label": "Árboles de trabajo a conservar",
+      "hint": "Los antiguos se eliminan automáticamente. Se conservan los usados por chats fijados o en ejecución."
+    },
+    "confirmDelete": {
+      "label": "Preguntar antes de eliminar un árbol de trabajo"
+    },
+    "managed": {
+      "title": "Árboles de trabajo gestionados",
+      "refresh": "Actualizar",
+      "loading": "Cargando…",
+      "empty": "Aún no hay árboles de trabajo",
+      "inUse": "En uso",
+      "delete": "Eliminar",
+      "confirm": "Confirmar eliminación"
+    }
+  },
+  "learning": {
+    "title": "Aprendizaje autónomo",
+    "desc": "Al terminar cada turno, el agente destila lo aprendido en habilidades reutilizables, pautas del proyecto y un modelo de cómo trabajas. Nada se da por bueno de inmediato: lo nuevo entra en pruebas, debe demostrar utilidad y se retira si estorba.",
+    "toggleField": "Aprender de las conversaciones",
+    "toggleFailed": "No se pudo cambiar la opción",
+    "budgetField": "Llamadas hoy",
+    "budgetValue": "{{count}} el {{date}}",
+    "skillsTitle": "Habilidades aprendidas",
+    "skillsDesc": "Procedimientos que el agente escribió para sí mismo. Se leen por la ruta SKILL.md y se recuperan por nombre y descripción.",
+    "skillsEmpty": "Aún no ha aprendido nada. Aparecen cuando un procedimiento sale bien y merece repetirse.",
+    "skillCount_one": "{{count}} habilidad",
+    "skillCount_other": "{{count}} habilidades",
+    "skillCount_few": "{{count}} habilidades",
+    "skillCount_many": "{{count}} habilidades",
+    "consolidate": "Consolidar ahora",
+    "consolidated": "Consolidado: {{count}} elemento(s) actualizado(s)",
+    "consolidatedEmpty": "Nada que consolidar",
+    "consolidateFailed": "La consolidación falló",
+    "statsHint": "ayudó / estorbó — cuántas veces se recuperó y si el turno salió bien",
+    "rollbackAria": "Revertir {{name}} a la versión anterior",
+    "reactivateAria": "Devolver {{name}} a pruebas",
+    "deleteAria": "Eliminar {{name}}",
+    "actionFailed": "La acción no se aplicó",
+    "guidelinesTitle": "Pautas del proyecto",
+    "guidelinesDesc": "Reglas que solo aparecen cuando coincide su disparador: un comando, un error, una palabra clave o un patrón de archivo.",
+    "guidelinesEmpty": "Aún no hay pautas.",
+    "profileTitle": "Lo que sabe de ti",
+    "profileDesc": "Estilo de comunicación, rigor que esperas, autonomía que concedes.",
+    "profileEmpty": "Aún nada. Se construye poco a poco con evidencia repetida.",
+    "status": {
+      "tentative": "en pruebas",
+      "active": "de confianza",
+      "retired": "retirado"
+    },
+    "dimension": {
+      "communication": "comunicación",
+      "rigor": "rigor",
+      "autonomy": "autonomía",
+      "coding_style": "estilo de código",
+      "toolchain": "herramientas",
+      "domain": "dominio"
+    },
+    "loadFailed": "No se pudieron cargar los elementos aprendidos",
+    "clearField": "Borrar todo lo aprendido",
+    "clearHint": "Elimina todas las habilidades, pautas, rasgos del perfil y el historial de resultados, en este proyecto y entre proyectos. No se puede deshacer.",
+    "clearAction": "Borrar todo",
+    "clearConfirm": "Borrar",
+    "cleared": "Se vaciaron {{scopes}} directorios de aprendizaje",
+    "clearedNothing": "Nada que borrar",
+    "clearFailed": "No se pudo borrar"
+  },
+  "general": {
+    "viewTabs": {
+      "field": "Selector de vista",
+      "desc": "Muestra el selector flotante «Conversación / Trayectoria» sobre el área principal. Oculto en conversaciones vacías."
+    },
+    "navPulse": {
+      "field": "Navegador al ritmo del sonido",
+      "desc": "La barra de navegación respira y brilla al compás de los sonidos que se reproducen en este equipo (Windows)."
+    },
+    "section": "General",
+    "desc": "Comportamiento diario. Los cambios se aplican al instante.",
+    "notify": {
+      "field": "Notificaciones del sistema",
+      "desc": "Mostrar una notificación del sistema con el título del chat y un resumen de la respuesta cuando un turno termina, requiere aprobación o se interrumpe y la ventana está en segundo plano."
+    },
+    "promptSuggestions": {
+      "field": "Sugerencias de próximo mensaje",
+      "desc": "Tras una respuesta, predecir qué podrías enviar después. Pulsa Tab para insertarlo en el campo.",
+      "confirmTitle": "¿Activar las sugerencias de próximo mensaje?",
+      "confirmHow": "Tras cada respuesta se envía una petición adicional al modelo actual para predecir tu próximo mensaje. Aparece en el campo vacío; pulsa Tab para insertarlo. No se envía nada automáticamente.",
+      "confirmCost": "Esto consume tokens adicionales en cada turno. La petición reutiliza la caché de la conversación, así que suele ser barata, pero se factura igualmente.",
+      "enable": "Activar"
+    },
+    "auxModel": {
+      "field": "Modelo auxiliar",
+      "desc": "La generación de títulos, la revisión con IA, las sugerencias de entrada, la destilación de memoria, el aprendizaje, los resúmenes de compactación, los mensajes de commit y el pulido de prompts usan este modelo para ahorrar costos; si está vacío o no disponible, siguen el modelo principal de la conversación.",
+      "followMain": "Seguir el modelo principal",
+      "saveFailed": "No se pudo guardar el modelo auxiliar"
+    },
+    "providerFallback": {
+      "field": "Conmutación por error del proveedor",
+      "desc": "Si el proveedor principal agota el tiempo, sufre límite de peticiones o error del servidor, este turno cambia automáticamente a otro proveedor habilitado (máx. 2 saltos).",
+      "toggleFailed": "No se pudo guardar la conmutación por error del proveedor"
+    },
+    "defaultPermission": {
+      "field": "Modo de permiso predeterminado",
+      "desc": "Permiso de herramientas para conversaciones nuevas. Las conversaciones existentes conservan su propia elección."
+    },
+    "interjectMode": {
+      "field": "Mensajes en curso",
+      "desc": "Qué ocurre al enviar un mensaje mientras se genera una respuesta.",
+      "options": {
+        "queue": "En cola",
+        "steer": "Interrumpir y enviar"
+      },
+      "descs": {
+        "queue": "El mensaje entra en la cola y se envía al terminar el turno actual.",
+        "steer": "La respuesta en curso se detiene al instante y tu mensaje se envía de inmediato."
+      }
+    },
+    "other": {
+      "section": "General"
+    },
+    "announcement": {
+      "field": "Anuncios",
+      "desc": "Mostrar anuncios oficiales en la barra de título (nuevas versiones y novedades de modelos)."
+    }
+  },
+  "proxy": {
+    "title": "Proxy de red",
+    "desc": "Cambia el método de conexión cuando la red falle. Se aplica al instante.",
+    "mode": {
+      "direct": "Conexión directa",
+      "system": "Seguir al sistema",
+      "manual": "Manual"
+    },
+    "urlLabel": "Dirección del proxy",
+    "urlHint": "Por ejemplo http://127.0.0.1:7890; déjalo vacío para conectar directo.",
+    "urlMissing": "Aún sin dirección: las peticiones siguen yendo directas.",
+    "failed": "No se pudo aplicar el proxy"
+  },
+  "rewind": {
+    "section": "Reversión de sesión",
+    "enabled": {
+      "label": "Instantáneas de archivos",
+      "hint": "Se crea un punto de control al inicio de cada turno; los archivos escritos pueden revertirse junto con la conversación. Reinicie la app tras cambiar."
+    },
+    "keep": {
+      "label": "Instantáneas a conservar",
+      "hint": "Conserva instantáneas de los últimos N puntos de control por sesión; las más antiguas se limpian."
+    },
+    "maxTotal": {
+      "label": "Límite de tamaño",
+      "hint": "Límite total del directorio de instantáneas de una sesión; las más antiguas se recuperan primero."
+    }
+  },
+  "sandbox": {
+    "title": "Sandbox",
+    "modeField": "Modo de sandbox",
+    "modeDesc": "Controla el acceso del Agent al sistema de archivos.",
+    "modeFull": "Acceso completo",
+    "modeFullDesc": "El Agent puede leer y escribir archivos fuera del espacio de trabajo.",
+    "modeWorkspace": "Escritura en el espacio de trabajo",
+    "modeWorkspaceDesc": "Los comandos solo pueden escribir en el espacio de trabajo y en las raíces de escritura adicionales.",
+    "deleteField": "Confirmación de borrado",
+    "deleteDesc": "Solo se aplica en modo de escritura en el espacio de trabajo; el acceso completo omite la confirmación de borrado por defecto.",
+    "unsupported": "La sandbox de comandos solo está disponible en Windows.",
+    "riskTitle": "¿Cambiar a escritura en el espacio de trabajo?",
+    "riskDoes": "Al activarlo se escribe una ACL permanente y una etiqueta de integridad Low en el espacio de trabajo, y run_command se ejecuta con un token restringido.",
+    "riskDoesNot": "No limita la lectura, la red ni las herramientas de edición. Un comando bloqueado pregunta por separado si reintentarlo una vez fuera de la sandbox.",
+    "riskUndo": "Vuelve a acceso completo para detener la sandbox; la ACL del espacio de trabajo permanece pero ya no se usa.",
+    "confirmEnable": "Cambiar",
+    "cancel": "Cancelar",
+    "enabled": "Cambiado a escritura en el espacio de trabajo (primera autorización {{ms}} ms)",
+    "saveFailed": "No se pudo guardar la configuración de la sandbox",
+    "loadFailed": "No se pudo cargar la configuración de la sandbox"
+  },
+  "dataLocation": {
+    "section": "Datos locales",
+    "desc": "Ubicación de los ajustes, las conversaciones y las fuentes locales.",
+    "field": "Ubicación de los datos",
+    "open": "Abrir carpeta",
+    "change": "Cambiar ubicación...",
+    "loading": "Cargando…",
+    "confirmTitle": "¿Cambiar la ubicación de los datos?",
+    "confirmDesc": "Los datos actuales se copiarán a la nueva ubicación y la aplicación se reiniciará. Los datos originales se conservarán.",
+    "move": "Mover y reiniciar",
+    "moving": "Moviendo…",
+    "restarting": "Datos movidos: reiniciando la aplicación…",
+    "errors": {
+      "same_path": "La nueva ubicación es la misma que la actual.",
+      "not_empty": "La carpeta de destino no está vacía. Elige una carpeta vacía.",
+      "failed": "No se pudo cambiar la ubicación de los datos."
+    }
+  },
+  "approvals": {
+    "section": "Reglas de aprobación",
+    "desc": "Acciones aprobadas con «No volver a preguntar» en este proyecto. Al revocar una regla, la próxima vez se preguntará; las reglas de archivo caducan al cambiar el archivo.",
+    "empty": "Aún no hay reglas de aprobación",
+    "clearAll": "Borrar todo",
+    "remove": "Eliminar regla",
+    "cleared": "Se borraron todas las reglas de aprobación del proyecto",
+    "clearConfirmTitle": "¿Borrar todas las reglas de aprobación?",
+    "clearConfirmDesc": "Estas acciones volverán a pedir aprobación. Las reglas de archivo ya caducan automáticamente al cambiar el archivo.",
+    "kind": {
+      "tool": "Herramienta",
+      "path": "Archivo",
+      "command-exact": "Comando exacto",
+      "command-prefix": "Prefijo de comando"
+    },
+    "loading": "Cargando…"
+  },
+  "storage": {
+    "device": "Este dispositivo",
+    "deviceDesc": "Gestiona los chats y árboles de trabajo guardados en este equipo",
+    "used": "VeyraWorker ocupa {{size}}",
+    "refresh": "Actualizar",
+    "barAria": "Desglose del almacenamiento",
+    "categories": {
+      "chats": "Chats",
+      "subagents": "Subagentes",
+      "archived": "Chats archivados",
+      "worktrees": "Árboles de trabajo",
+      "other": "Otros"
+    },
+    "clean": {
+      "title": "Limpiar chats antiguos",
+      "hint": "Revisa los chats y sus subagentes antes de eliminarlos definitivamente.",
+      "action": "Revisar",
+      "dialogTitle": "Limpiar chats antiguos",
+      "dialogDesc": "Eliminar borra definitivamente los archivos de sesión y sus subagentes; primero los más antiguos.",
+      "empty": "No hay chats que limpiar",
+      "untitled": "Chat sin título",
+      "delete": "Eliminar",
+      "confirm": "Confirmar eliminación",
+      "close": "Cerrar"
+    },
+    "worktrees": {
+      "title": "Gestionar árboles de trabajo",
+      "hint": "Revisa las copias de trabajo y elige cuántos árboles antiguos conservar.",
+      "action": "Gestionar"
+    },
+    "archived": {
+      "title": "Chats archivados",
+      "hint": "Restaura o elimina chats archivados individualmente.",
+      "action": "Gestionar"
+    },
+    "transfer": "Mover…",
+    "transferTitle": "¿Mover todos los datos?",
+    "transferDesc": "Todos los datos de la aplicación se copiarán a la nueva carpeta. Cuando termine la copia, se eliminarán los datos de la ubicación anterior y la aplicación se reiniciará.",
+    "transferConfirm": "Mover y reiniciar",
+    "transferBusy": "Moviendo…",
+    "transferRestarting": "Datos movidos: reiniciando la aplicación…",
+    "transferFailed": "No se pudieron mover los datos."
+  },
+  "connections": {
+    "section": "Conexiones SSH",
+    "desc": "Gestiona la configuración SSH de servidores remotos. Las contraseñas nunca se guardan; introdúcelas en la terminal al conectar.",
+    "create": "Nueva conexión",
+    "empty": "Aún no hay conexiones SSH",
+    "connect": "Conectar",
+    "test": "Probar",
+    "testing": "Probando…",
+    "testSuccess": "Conexión correcta",
+    "testFailed": "Error de conexión",
+    "testPassword": "La autenticación por contraseña no se puede probar automáticamente. Conecta e introduce la contraseña en la terminal.",
+    "auth": {
+      "agent": "Agente SSH / clave predeterminada",
+      "key": "Archivo de clave privada",
+      "password": "Contraseña (se introduce al conectar)"
+    },
+    "form": {
+      "titleNew": "Nueva conexión SSH",
+      "titleEdit": "Editar conexión SSH",
+      "name": "Nombre",
+      "namePlaceholder": "p. ej.: servidor de producción",
+      "host": "Host",
+      "hostPlaceholder": "example.com o 192.168.1.10",
+      "port": "Puerto",
+      "username": "Usuario",
+      "auth": "Autenticación",
+      "privateKey": "Clave privada",
+      "chooseKey": "Elegir clave",
+      "note": "Las contraseñas no se guardan; introdúcelas en la terminal tras conectar.",
+      "invalid": "Completa host y usuario, y comprueba que el puerto sea válido",
+      "keyRequired": "Elige un archivo de clave privada"
+    }
+  },
+  "usage": {
+    "section": "Uso",
+    "badge": "Uso de la app",
+    "refresh": "Actualizar",
+    "loading": "Calculando…",
+    "empty": "Aún no hay uso registrado",
+    "metrics": {
+      "total": "Tokens totales",
+      "peak": "Tokens máximos",
+      "longestChat": "Chat más largo",
+      "currentStreak": "Racha actual",
+      "maxStreak": "Racha más larga"
+    },
+    "units": {
+      "days": "días",
+      "hours": "h",
+      "minutes": "min",
+      "tokens": "tokens"
+    },
+    "activity": {
+      "title": "Actividad de tokens",
+      "daily": "Diario",
+      "weekly": "Semanal",
+      "cumulative": "Acumulado"
+    },
+    "range": {
+      "label": "Rango",
+      "d7": "Últimos 7 días",
+      "d30": "Últimos 30 días"
+    },
+    "trend": {
+      "title": "Tendencia diaria de tokens"
+    },
+    "models": {
+      "title": "Uso por modelo",
+      "other": "Otros modelos"
+    },
+    "unknownModel": "Modelo desconocido"
+  },
+  "webSearch": {
+    "section": "Búsqueda y obtención web",
+    "desc": "Elige proveedores distintos para búsqueda y obtención. «Automático» sigue las capacidades del modelo actual y nunca cambia de proveedor en silencio.",
+    "search": {
+      "label": "Proveedor de búsqueda",
+      "hint": "Desactivado: el modelo no ve la herramienta web_search; la obtención web no se ve afectada."
+    },
+    "searchOptions": {
+      "auto": "Automático (seguir el modelo actual)",
+      "providerNative": "Búsqueda integrada del proveedor",
+      "off": "Desactivar búsqueda web",
+      "cloud": "Lingxi Cloud"
+    },
+    "fetch": {
+      "label": "Proveedor de obtención",
+      "hint": "DeepSeek Fetch API funciona con la clave de abajo; sin ella, el modelo actual debe ser DeepSeek."
+    },
+    "fetchOptions": {
+      "auto": "Automático (DeepSeek usa API, el resto local)",
+      "cloud": "Lingxi Cloud",
+      "local": "Local"
+    },
+    "originalQuestion": {
+      "label": "Enviar pregunta original",
+      "hint": "Enviar la última pregunta del usuario (máx. 128 caracteres) con las búsquedas de DeepSeek para mejores resultados."
+    }
+  },
+  "agents": {
+    "section": "Subagentes",
+    "desc": "Subagentes, límite de paralelismo y prompts por agente principal. Los nuevos subagentes se escriben en su arquitectura y se conectan al agente principal por defecto.",
+    "limit": {
+      "label": "Paralelo"
+    },
+    "add": "Añadir subagente",
+    "addTitle": "Añadir subagente",
+    "editTitle": "Editar prompt del subagente",
+    "name": "Nombre",
+    "namePlaceholder": "p. ej.: Revisor de seguridad",
+    "roleLabel": "Rol",
+    "promptLabel": "Prompt",
+    "promptHint": "Déjalo vacío para usar el prompt integrado del rol.",
+    "added": "Añadido y conectado al agente principal",
+    "saved": "Prompt guardado",
+    "editPrompt": "Editar prompt",
+    "customPrompt": "Personalizado",
+    "loading": "Cargando…",
+    "empty": "Aún no hay subagentes"
+  }
+}
