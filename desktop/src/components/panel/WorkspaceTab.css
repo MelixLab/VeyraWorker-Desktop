@@ -6,6 +6,53 @@
   min-width: 0;
 }
 
+/* 预览全屏：整个文件页签铺满窗口（Esc 或右上角按钮退出） */
+.mc-wstree[data-fullscreen="true"],
+.mc-wstree[data-fullscreen="closing"] {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  height: auto;
+  background: var(--bg);
+  transform-origin: 100% 50%;
+}
+.mc-wstree[data-fullscreen="true"] {
+  animation: mc-wstree-full-in 200ms var(--ease) both;
+}
+.mc-wstree[data-fullscreen="closing"] {
+  animation: mc-wstree-full-out 190ms var(--ease) both;
+  pointer-events: none;
+}
+@keyframes mc-wstree-full-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes mc-wstree-full-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-wstree[data-fullscreen="true"],
+  .mc-wstree[data-fullscreen="closing"] {
+    animation: none;
+  }
+  .mc-wstree__side {
+    transition: none;
+  }
+}
+
 .mc-wstree__main {
   flex: 1 1 240px;
   min-width: 0;
@@ -55,6 +102,63 @@
   flex-direction: column;
   border-left: 1px solid var(--border);
   min-height: 0;
+  /* 折叠 / 展开的宽度过渡；拖拽调宽时关掉，避免跟手变慢 */
+  transition: width 200ms var(--ease);
+}
+.mc-wstree__side[data-resizing="true"] {
+  transition: none;
+}
+
+/* 筛选行：输入框 + 折叠 / 全屏按钮 */
+.mc-wstree__filterrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding-right: 8px;
+}
+.mc-wstree__filterrow .mc-wstree__filter {
+  flex: 1;
+  margin-right: 0;
+}
+
+.mc-wstree__tool,
+.mc-wstree__railbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.mc-wstree__tool:hover,
+.mc-wstree__railbtn:hover {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+.mc-wstree__tool[data-active="true"],
+.mc-wstree__railbtn[data-active="true"] {
+  background: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 折叠后的窄条：只剩展开 / 全屏两个按钮 */
+.mc-wstree__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+}
+.mc-wstree__side[data-collapsed="true"] .mc-wstree__rail {
+  flex: 1;
 }
 
 .mc-wstree__filter {
@@ -178,7 +282,7 @@
 /* ---- 文件右键菜单（portal 到 body；fixed 定位不受面板 overflow 影响） ---- */
 .mc-wstree__menu {
   position: fixed;
-  z-index: 80;
+  z-index: 510;
   min-width: 180px;
   max-width: 260px;
   padding: 4px;

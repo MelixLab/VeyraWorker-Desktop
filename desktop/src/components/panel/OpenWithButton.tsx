@@ -1,6 +1,6 @@
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { LuAppWindow, LuChevronDown, LuFolderOpen } from "react-icons/lu";
+import { LuAppWindow, LuChevronDown, LuFolderOpen, LuGlobe } from "react-icons/lu";
 import { Spinner } from "../ui/Spinner";
 import "./OpenWithButton.css";
 
@@ -206,6 +206,8 @@ export function OpenWithButton({
         }
       : null;
   const isExplorer = !selection || selection.kind === "explorer";
+  /** HTML 文件额外提供「在浏览器中打开」：直接交给系统默认浏览器，而不是关联编辑器 */
+  const isHtml = Boolean(target && /\.html?$/i.test(target));
   const mainName = isExplorer ? t("filePreview.explorerShort") : selectedApp?.name ?? "";
   const mainIcon = isExplorer ? detection?.explorerIcon : selectedApp?.icon;
 
@@ -300,6 +302,22 @@ export function OpenWithButton({
                   </button>
                 ))}
               </div>
+              <div className="mc-openwith__sep" />
+            </>
+          ) : null}
+          {isHtml ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className="mc-openwith__item"
+                onClick={() =>
+                  run(() => (target ? window.meow.openInBrowser(target) : undefined))
+                }
+              >
+                <LuGlobe className="mc-openwith__icon" size={14} />
+                <span className="mc-openwith__itemname">{t("filePreview.openInBrowser")}</span>
+              </button>
               <div className="mc-openwith__sep" />
             </>
           ) : null}

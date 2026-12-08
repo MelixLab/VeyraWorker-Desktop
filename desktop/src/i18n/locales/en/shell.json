@@ -84,6 +84,13 @@
     "preparingTools_many": "Preparing {{count}} tool calls…",
     "preparingTools_other": "Preparing {{count}} tool calls…"
   },
+  "notify": {
+    "completed": "Task completed",
+    "aborted": "Task stopped",
+    "interrupted": "Task interrupted",
+    "error": "Task failed",
+    "asking": "The model is waiting for your answer"
+  },
   "notice": {
     "interrupted": "The previous generation was interrupted when the app quit. The generated content was kept, so you can continue.",
     "updateAvailable": "New version {{version}} available",

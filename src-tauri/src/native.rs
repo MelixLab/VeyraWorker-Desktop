@@ -104,6 +104,106 @@ pub async fn veyra_open_path(app: AppHandle, path: String) -> Result<(), String>
         .map_err(|e| e.to_string())
 }
 
+/// 用系统默认浏览器打开本地文件（file:// 交给系统 URL 协议处理器）
+#[tauri::command]
+pub async fn veyra_open_in_browser(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let url = format!("file:///{}", path.replace('\\', "/"));
+        // rundll32 走 URL 协议处理器，不再经过 cmd/shell 解析，路径里的空格与 & 都安全
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("当前平台暂未实现".into())
+    }
+}
+
+/// 通知使用的 AppUserModelID：注册表里配好显示名与图标，通知才会显示成 VeyraWorker
+#[cfg(windows)]
+const TOAST_APP_ID: &str = "dev.veyra.worker.desktop";
+
+/// 注册 Toast 的应用身份（HKCU，无需管理员）：显示名 + 图标，避免显示成 Windows PowerShell
+pub fn register_toast_identity() {
+    #[cfg(windows)]
+    {
+        let exe = std::env::current_exe()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+        let key = format!("HKCU\\Software\\Classes\\AppUserModelId\\{TOAST_APP_ID}");
+        for (name, value) in [("DisplayName", "VeyraWorker".to_string()), ("IconUri", exe)] {
+            let _ = std::process::Command::new("reg")
+                .args(["add", &key, "/v", name, "/t", "REG_SZ", "/d", &value, "/f"])
+                .output();
+        }
+    }
+}
+
+/// 系统通知：任务完成 / 中止 / 中断 / 出错 / 模型提问时提示；点击通知唤回主窗口
+#[tauri::command]
+pub async fn veyra_notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let handle = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            use tauri_winrt_notification::Toast;
+            let _ = Toast::new(TOAST_APP_ID)
+                .title(&title)
+                .text1(&body)
+                .on_activated(move |_| {
+                    show_main_window(&handle);
+                    Ok(())
+                })
+                .show();
+        });
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, title, body);
+        Ok(())
+    }
+}
+
+/// 唤回主窗口（托盘 / 通知点击共用）
+pub fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+/// 关闭确认结果：隐藏到托盘 / 退出 / 取消；remember = 记住选择（写 closeAction）
+#[tauri::command]
+pub fn veyra_close_respond(app: AppHandle, choice: String, remember: bool) -> Result<(), String> {
+    if remember && (choice == "tray" || choice == "quit") {
+        let mut settings = crate::store::load_settings();
+        if let Some(object) = settings.as_object_mut() {
+            object.insert("closeAction".into(), serde_json::Value::String(choice.clone()));
+        }
+        let _ = crate::store::save_settings(&settings);
+    }
+    match choice.as_str() {
+        "tray" => {
+            if let Some(window) = app.get_webview_window("main") {
+                window.hide().map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+        "quit" => {
+            app.exit(0);
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 /// 在资源管理器里定位文件
 #[tauri::command]
 pub async fn veyra_show_in_folder(path: String) -> Result<(), String> {

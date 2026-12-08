@@ -10,7 +10,7 @@ rust-version = "1.77.2"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
@@ -24,6 +24,11 @@ dirs = "6"
 
 [features]
 default = []
+
+# Windows 原生 Toast：自定义 AUMID 才能在通知上显示 VeyraWorker 而不是 PowerShell，
+# 并支持点击通知唤回主窗口
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
 
 [profile.dev]
 incremental = true

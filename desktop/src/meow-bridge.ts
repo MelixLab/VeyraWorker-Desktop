@@ -214,6 +214,12 @@ const veyra = {
   async openPath(path: string) {
     return safeInvoke("veyra_open_path", { path });
   },
+  async openInBrowser(path: string) {
+    return safeInvoke("veyra_open_in_browser", { path });
+  },
+  async notify(title: string, body: string) {
+    return safeInvoke("veyra_notify", { title, body });
+  },
   async showInFolder(path: string) {
     return safeInvoke("veyra_show_in_folder", { path });
   },
@@ -337,7 +343,9 @@ const veyra = {
   closeWindow: () => windowAction("close"),
   startWindowDrag: () => windowAction("start-drag"),
   endWindowDrag: () => windowAction("end-drag"),
-  respondClose: () => undefined,
+  async respondClose(choice: "tray" | "quit" | "cancel", remember: boolean) {
+    return safeInvoke("veyra_close_respond", { choice, remember });
+  },
   getWindowState: () =>
     safeInvoke("veyra_window_state", undefined, {
       maximized: false,
@@ -611,7 +619,7 @@ const veyra = {
   async syncTraySessions() {
     return { ok: true };
   },
-  onTrayNewSession: (_cb: () => void) => noop(),
+  onTrayNewSession: (cb: () => void) => subscribe("veyra-tray-new-session", cb),
   onTraySwitchSession: (_cb: (payload: unknown) => void) => noop(),
   onIslandCursor: (_cb: (payload: unknown) => void) => noop(),
   notifyIslandPrompt: (_payload: unknown) => undefined,
