@@ -84,6 +84,13 @@
     "preparingTools_many": "{{count}} Tool-Aufrufe werden vorbereitet…",
     "preparingTools_other": "{{count}} Tool-Aufrufe werden vorbereitet…"
   },
+  "notify": {
+    "completed": "Aufgabe abgeschlossen",
+    "aborted": "Aufgabe gestoppt",
+    "interrupted": "Aufgabe unterbrochen",
+    "error": "Aufgabenfehler",
+    "asking": "Das Modell wartet auf deine Antwort"
+  },
   "notice": {
     "interrupted": "Die vorherige Generierung wurde beim Beenden der App unterbrochen. Der erzeugte Inhalt bleibt erhalten, Sie können das Gespräch fortsetzen.",
     "updateAvailable": "Neue Version {{version}} verfügbar",

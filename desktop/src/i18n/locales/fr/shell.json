@@ -84,6 +84,13 @@
     "preparingTools_many": "Préparation de {{count}} appels d’outils…",
     "preparingTools_other": "Préparation de {{count}} appels d’outils…"
   },
+  "notify": {
+    "completed": "Tâche terminée",
+    "aborted": "Tâche arrêtée",
+    "interrupted": "Tâche interrompue",
+    "error": "Erreur de tâche",
+    "asking": "Le modèle attend votre réponse"
+  },
   "notice": {
     "interrupted": "La génération précédente a été interrompue par la fermeture de l’application. Le contenu généré a été conservé, vous pouvez poursuivre la conversation.",
     "updateAvailable": "Nouvelle version {{version}} disponible",

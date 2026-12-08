@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,6 +9,10 @@ import {
   LuFolder,
   LuFolderOpen,
   LuLink,
+  LuMaximize2,
+  LuMinimize2,
+  LuPanelRightClose,
+  LuPanelRightOpen,
   LuSearch,
   LuTrash2,
 } from "react-icons/lu";
@@ -94,6 +98,66 @@ export function WorkspaceTab({
     }
     return 200;
   });
+  /** 文件列表折叠：窄面板下把宽度让给预览（本地记忆） */
+  const [treeCollapsed, setTreeCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem("meowcode:fileTreeCollapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  /** 预览全屏：整个文件页签铺满窗口（进入时自动折叠文件列表） */
+  const [previewFull, setPreviewFull] = useState(false);
+  /** 退出全屏的收尾动画：先播完再卸载 fixed 层 */
+  const [fullClosing, setFullClosing] = useState(false);
+  const fullCloseTimer = useRef<number | null>(null);
+  /** 拖拽调宽时关掉宽度过渡，避免跟手变慢 */
+  const [treeResizing, setTreeResizing] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (fullCloseTimer.current) window.clearTimeout(fullCloseTimer.current);
+    },
+    [],
+  );
+
+  const exitPreviewFull = useCallback(() => {
+    if (!previewFull || fullClosing) return;
+    setFullClosing(true);
+    fullCloseTimer.current = window.setTimeout(() => {
+      fullCloseTimer.current = null;
+      setPreviewFull(false);
+      setFullClosing(false);
+      setTreeCollapsed(false);
+    }, 190);
+  }, [previewFull, fullClosing]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("meowcode:fileTreeCollapsed", treeCollapsed ? "1" : "0");
+    } catch {
+      // 存储失败忽略
+    }
+  }, [treeCollapsed]);
+
+  // 全屏预览：Esc 退出
+  useEffect(() => {
+    if (!previewFull) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") exitPreviewFull();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewFull, exitPreviewFull]);
+
+  const togglePreviewFull = () => {
+    if (previewFull) {
+      exitPreviewFull();
+      return;
+    }
+    setPreviewFull(true);
+    setTreeCollapsed(true);
+  };
   const treeDragRef = useRef<{ startX: number; startWidth: number } | null>(null);
   /** 容器实测宽度：窄面板时要保证预览区最小值，列表宽度随之让位 */
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -111,6 +175,7 @@ export function WorkspaceTab({
   const sideWidth = clampTreeWidth(treeWidth, available);
   const startTreeResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     treeDragRef.current = { startX: event.clientX, startWidth: treeWidth };
+    setTreeResizing(true);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -125,6 +190,7 @@ export function WorkspaceTab({
   const endTreeResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!treeDragRef.current) return;
     treeDragRef.current = null;
+    setTreeResizing(false);
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
@@ -406,8 +472,12 @@ export function WorkspaceTab({
     );
   };
 
-  return (
-    <div className="mc-wstree" ref={rootRef}>
+  const content = (
+    <div
+      className="mc-wstree"
+      ref={rootRef}
+      data-fullscreen={previewFull ? (fullClosing ? "closing" : "true") : undefined}
+    >
       <div className="mc-wstree__main">
         {file ? (
           <FilePreview path={file} workspace={workspace} />
@@ -416,56 +486,110 @@ export function WorkspaceTab({
         )}
       </div>
 
-      {/* 预览与文件列表之间的拖拽把手 */}
-      <div
-        className="mc-wstree__resize"
-        role="separator"
-        aria-label={t("workspace.resizeAria")}
-        onPointerDown={startTreeResize}
-        onPointerMove={moveTreeResize}
-        onPointerUp={endTreeResize}
-      />
+      {/* 预览与文件列表之间的拖拽把手（折叠时不可拖） */}
+      {treeCollapsed ? null : (
+        <div
+          className="mc-wstree__resize"
+          role="separator"
+          aria-label={t("workspace.resizeAria")}
+          onPointerDown={startTreeResize}
+          onPointerMove={moveTreeResize}
+          onPointerUp={endTreeResize}
+        />
+      )}
 
-      <aside className="mc-wstree__side" style={{ width: sideWidth }}>
-        <label className="mc-wstree__filter">
-          <LuSearch size={13} />
-          <input
-            value={query}
-            placeholder={t("workspace.filterPlaceholder")}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-        <div className="mc-wstree__list" onContextMenu={openRootMenu}>
-          {needle ? (
-            allFiles === null ? (
-              <p className="mc-wstree__hint">{t("workspace.searching")}</p>
-            ) : filtered.length === 0 ? (
-              <p className="mc-wstree__hint">{t("workspace.noMatch")}</p>
-            ) : (
-              filtered.map((item) => (
-                <button
-                  type="button"
-                  key={item}
-                  className="mc-wstree__row"
-                  data-active={item === file}
-                  title={item}
-                  onClick={() => onSelect(item)}
-                  onContextMenu={(event) =>
-                    openMenu(event, { name: baseNameOf(item), path: item, dir: false })
-                  }
-                >
-                  <FileIcon path={item} size={13} />
-                  <span className="mc-wstree__name mc-truncate">{baseNameOf(item)}</span>
-                  {dirNameOf(item) ? (
-                    <span className="mc-wstree__dir mc-truncate">{dirNameOf(item)}</span>
-                  ) : null}
-                </button>
-              ))
-            )
-          ) : (
-            renderDir("", 0)
-          )}
-        </div>
+      <aside
+        className="mc-wstree__side"
+        data-collapsed={treeCollapsed}
+        data-resizing={treeResizing}
+        style={{ width: treeCollapsed ? 34 : sideWidth }}
+      >
+        {treeCollapsed ? (
+          <div className="mc-wstree__rail">
+            <button
+              type="button"
+              className="mc-wstree__railbtn"
+              aria-label={t("workspace.expandTree")}
+              title={t("workspace.expandTree")}
+              onClick={() => setTreeCollapsed(false)}
+            >
+              <LuPanelRightOpen size={14} />
+            </button>
+            <button
+              type="button"
+              className="mc-wstree__railbtn"
+              data-active={previewFull}
+              aria-label={previewFull ? t("workspace.exitFullscreen") : t("workspace.fullscreen")}
+              title={previewFull ? t("workspace.exitFullscreen") : t("workspace.fullscreen")}
+              onClick={togglePreviewFull}
+            >
+              {previewFull ? <LuMinimize2 size={14} /> : <LuMaximize2 size={14} />}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mc-wstree__filterrow">
+              <label className="mc-wstree__filter">
+                <LuSearch size={13} />
+                <input
+                  value={query}
+                  placeholder={t("workspace.filterPlaceholder")}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="mc-wstree__tool"
+                aria-label={t("workspace.collapseTree")}
+                title={t("workspace.collapseTree")}
+                onClick={() => setTreeCollapsed(true)}
+              >
+                <LuPanelRightClose size={14} />
+              </button>
+              <button
+                type="button"
+                className="mc-wstree__tool"
+                data-active={previewFull}
+                aria-label={previewFull ? t("workspace.exitFullscreen") : t("workspace.fullscreen")}
+                title={previewFull ? t("workspace.exitFullscreen") : t("workspace.fullscreen")}
+                onClick={togglePreviewFull}
+              >
+                {previewFull ? <LuMinimize2 size={14} /> : <LuMaximize2 size={14} />}
+              </button>
+            </div>
+            <div className="mc-wstree__list" onContextMenu={openRootMenu}>
+              {needle ? (
+                allFiles === null ? (
+                  <p className="mc-wstree__hint">{t("workspace.searching")}</p>
+                ) : filtered.length === 0 ? (
+                  <p className="mc-wstree__hint">{t("workspace.noMatch")}</p>
+                ) : (
+                  filtered.map((item) => (
+                    <button
+                      type="button"
+                      key={item}
+                      className="mc-wstree__row"
+                      data-active={item === file}
+                      title={item}
+                      onClick={() => onSelect(item)}
+                      onContextMenu={(event) =>
+                        openMenu(event, { name: baseNameOf(item), path: item, dir: false })
+                      }
+                    >
+                      <FileIcon path={item} size={13} />
+                      <span className="mc-wstree__name mc-truncate">{baseNameOf(item)}</span>
+                      {dirNameOf(item) ? (
+                        <span className="mc-wstree__dir mc-truncate">{dirNameOf(item)}</span>
+                      ) : null}
+                    </button>
+                  ))
+                )
+              ) : (
+                renderDir("", 0)
+              )}
+            </div>
+          </>
+        )}
       </aside>
 
       {menu
@@ -584,4 +708,10 @@ export function WorkspaceTab({
         : null}
     </div>
   );
+
+  /*
+   * 全屏时 portal 到 body：右侧面板的祖先是层叠上下文，
+   * 留在原处会被聊天区的标题 / 悬浮胶囊压在下面（z-index 再高也越不过去）。
+   */
+  return previewFull ? createPortal(content, document.body) : content;
 }

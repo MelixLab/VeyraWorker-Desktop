@@ -61,6 +61,28 @@ fn main() {
          */
         .register_uri_scheme_protocol("veyra-media", |_app, request| {
             media::serve_media(request.uri().path())
+        })
+        // 关闭窗口：quit = 直接退出；tray = 收进托盘；ask = 交给前端弹确认框
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                use tauri::Emitter;
+                let action = store::load_settings()
+                    .get("closeAction")
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("ask")
+                    .to_string();
+                match action.as_str() {
+                    "quit" => {}
+                    "tray" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    _ => {
+                        api.prevent_close();
+                        let _ = window.emit("veyra-close-request", ());
+                    }
+                }
+            }
         });
 
     // 把失败原因也交给前端：否则界面只会看到 Tauri 的 state not managed
@@ -92,6 +114,9 @@ fn main() {
             native::veyra_open_installer,
             native::veyra_current_version,
             native::veyra_open_path,
+            native::veyra_open_in_browser,
+            native::veyra_notify,
+            native::veyra_close_respond,
             native::veyra_show_in_folder,
             native::veyra_open_with_app,
             native::veyra_workspace_exists,
@@ -131,6 +156,8 @@ fn main() {
             cloud::veyra_routes_remove,
         ])
         .setup(|app| {
+            let _ = setup_tray(app);
+            native::register_toast_identity();
             // 窗口起来之后开始把 SSE 事件转发到前端
             use tauri::Manager;
             if let Some(bridge) = app.try_state::<Arc<Bridge>>() {
@@ -144,6 +171,52 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("Tauri 启动失败");
+}
+
+/// 托盘：左键单击唤回主窗口；右键菜单提供显示 / 新建对话 / 退出。
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri::Emitter;
+
+    let show = MenuItem::with_id(app, "tray-show", "显示主窗口", true, None::<&str>)?;
+    let new_chat = MenuItem::with_id(app, "tray-new-chat", "新建对话", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "tray-quit", "退出 VeyraWorker", true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[&show, &new_chat, &PredefinedMenuItem::separator(app)?, &quit],
+    )?;
+
+    let mut builder = TrayIconBuilder::new()
+        .tooltip("VeyraWorker")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "tray-show" => native::show_main_window(app),
+            "tray-new-chat" => {
+                native::show_main_window(app);
+                let _ = app.emit("veyra-tray-new-session", ());
+            }
+            "tray-quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            // 左键单击：唤回窗口（双击系统会再触发一次，重复 show 无害）
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                native::show_main_window(tray.app_handle());
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
 }
 
 /// 订阅后端 `/event` 的 SSE，逐条转发成 Tauri 事件。

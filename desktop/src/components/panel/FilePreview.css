@@ -158,6 +158,10 @@
   border: 0;
   background: var(--bg);
 }
+/* HTML 预览：页面没写背景时按浏览器默认白底呈现 */
+.mc-preview__frame[data-html="true"] {
+  background: #fff;
+}
 
 /*
  * 自适应：只有预览区真的窄了（<230px）才把「打开方式」退成纯图标、

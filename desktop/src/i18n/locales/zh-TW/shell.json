@@ -84,6 +84,13 @@
     "preparingTools_many": "正在準備 {{count}} 個工具呼叫…",
     "preparingTools_other": "正在準備 {{count}} 個工具呼叫…"
   },
+  "notify": {
+    "completed": "任務已完成",
+    "aborted": "任務已停止",
+    "interrupted": "任務已中斷",
+    "error": "任務出錯",
+    "asking": "模型正在等你回答"
+  },
   "notice": {
     "interrupted": "上次產生因應用程式結束而中斷；已保留已產生的內容，可以繼續對話。",
     "updateAvailable": "發現新版本 {{version}}",

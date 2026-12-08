@@ -542,6 +542,8 @@ export default function App() {
   const subagentUsageSamplesRef = useRef<Map<string, UsageSample>>(new Map());
   /** 已提示过的缓存诊断状态（sessionId:state），避免每轮重复 */
   const cacheNoticeRef = useRef<string | null>(null);
+  /** 已弹过系统通知的回合（turnId / endedAt:status）：断线重连重复投递时不重复打扰 */
+  const notifiedTurnsRef = useRef<Set<string>>(new Set());
   /** 上下文压缩进行中的会话（compaction_started → completed/failed）：切换对话后仍保留 */
   const [compactingSessionIds, setCompactingSessionIds] = useState<string[]>([]);
   const compactingSessionIdsRef = useRef<Set<string>>(new Set());
@@ -1577,6 +1579,9 @@ export default function App() {
   );
   const defaultPermissionMode = preferences.defaultPermissionMode ?? "auto";
   const interjectMode = preferences.interjectMode ?? "queue";
+  /** 系统通知开关：事件回调是长生命周期闭包，用 ref 读最新值 */
+  const notificationsEnabledRef = useRef(true);
+  notificationsEnabledRef.current = preferences.notifications !== false;
 
   // 跳转条随声音律动：开关交给 audio-level 单例（有订阅者才真正开始采集）
   useEffect(() => {
@@ -2709,6 +2714,10 @@ export default function App() {
           callId: event.callId ?? "",
           questions: event.questions ?? [],
         });
+        // 模型反问：回合挂起等用户回答，弹系统通知提醒（点击通知唤回窗口）
+        if (notificationsEnabledRef.current) {
+          void window.meow.notify("VeyraWorker", t("notify.asking")).catch(() => undefined);
+        }
         return;
       }
     }
@@ -3244,6 +3253,32 @@ export default function App() {
       setTimeline((items) => clearRunningCompaction(items));
       // 每轮结束都重拉一次占用：服务商不回传用量时走估算，也能看到增长
       void refreshContextUsage();
+      // 系统通知：主会话回合完成 / 中止 / 中断 / 出错时提示（子 Agent 与侧聊不打扰）
+      if (!event.side && !event.agentId && notificationsEnabledRef.current) {
+        const raw: string | undefined = event.status;
+        const notifyKey =
+          raw === "completed"
+            ? "notify.completed"
+            : raw === "aborted"
+              ? "notify.aborted"
+              : raw === "interrupted"
+                ? "notify.interrupted"
+                : raw === "error" || raw === "failed"
+                  ? "notify.error"
+                  : null;
+        if (notifyKey) {
+          const dedupeKey = event.turnId ?? `${event.endedAt ?? ""}:${raw}`;
+          if (!notifiedTurnsRef.current.has(dedupeKey)) {
+            notifiedTurnsRef.current.add(dedupeKey);
+            // 只保留最近 200 条，避免长时间运行后无限增长
+            if (notifiedTurnsRef.current.size > 200) {
+              const oldest = notifiedTurnsRef.current.values().next().value;
+              if (oldest) notifiedTurnsRef.current.delete(oldest);
+            }
+            void window.meow.notify("VeyraWorker", t(notifyKey)).catch(() => undefined);
+          }
+        }
+      }
       if (
         event.status === "completed" &&
         event.sessionId === sessionIdRef.current &&

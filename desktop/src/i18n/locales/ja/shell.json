@@ -84,6 +84,13 @@
     "preparingTools_many": "ツール呼び出し {{count}} 件を準備中…",
     "preparingTools_other": "ツール呼び出し {{count}} 件を準備中…"
   },
+  "notify": {
+    "completed": "タスクが完了しました",
+    "aborted": "タスクを停止しました",
+    "interrupted": "タスクが中断されました",
+    "error": "タスクでエラーが発生しました",
+    "asking": "モデルが回答を待っています"
+  },
   "notice": {
     "interrupted": "前回の生成はアプリの終了で中断されました。生成済みの内容は保持されているので、会話を続けられます。",
     "updateAvailable": "新しいバージョン {{version}} があります",

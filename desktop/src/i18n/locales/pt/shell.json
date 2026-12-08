@@ -84,6 +84,13 @@
     "preparingTools_many": "Preparando {{count}} chamadas de ferramenta…",
     "preparingTools_other": "Preparando {{count}} chamadas de ferramenta…"
   },
+  "notify": {
+    "completed": "Tarefa concluída",
+    "aborted": "Tarefa cancelada",
+    "interrupted": "Tarefa interrompida",
+    "error": "Erro na tarefa",
+    "asking": "O modelo está aguardando sua resposta"
+  },
   "notice": {
     "interrupted": "A geração anterior foi interrompida quando o aplicativo fechou. O conteúdo gerado foi mantido, você pode continuar a conversa.",
     "updateAvailable": "Nova versão {{version}} disponível",
