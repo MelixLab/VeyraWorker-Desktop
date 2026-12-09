@@ -598,6 +598,14 @@
     "clearFailed": "Löschen fehlgeschlagen"
   },
   "general": {
+    "identity": {
+      "section": "Agent-Identität",
+      "desc": "Lege fest, wie er sich selbst und dich nennt. Änderungen gelten ab dem nächsten Durchlauf.",
+      "agentName": "Agent-Name",
+      "agentNameDesc": "Leer lassen, um die Standardbezeichnung zu verwenden.",
+      "userName": "Wie er dich nennt",
+      "userNameDesc": "Dein Name oder Spitzname. Leer lassen für die Standardbezeichnung."
+    },
     "viewTabs": {
       "field": "Ansichtswechsel",
       "desc": "Zeigt den schwebenden Wechsler „Chat / Verlauf“ über dem Hauptbereich. Bei leeren Unterhaltungen ausgeblendet."

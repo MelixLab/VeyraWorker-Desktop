@@ -28,6 +28,7 @@ import {
   onUpdateProgress,
   renameHarnessArchitecture,
   setSpeechStyle,
+  setAgentIdentity,
   setAgentLimits,
   setWebOptions,
   type AppInfo,
@@ -103,6 +104,7 @@ import { Composer, type ComposerChip, type ComposerImage } from "./components/Co
 import { ConversationPanel } from "./components/ConversationPanel";
 import { RightPanel } from "./components/RightPanel";
 import { QuickOpenDialog } from "./components/panel/QuickOpenDialog";
+import { CommandPalette, type CommandItem } from "./components/CommandPalette";
 import { SessionSearchDialog } from "./components/SessionSearchDialog";
 import { MessageList } from "./components/MessageList";
 import { TrajectoryView } from "./components/panel/TrajectoryView";
@@ -806,6 +808,8 @@ export default function App() {
   const inspectorOccupied = view === "chat" && showInspector;
   /** 会话全文检索弹窗（Ctrl+K / 聊天头搜索按钮） */
   const [searchOpen, setSearchOpen] = useState(false);
+  /** 全局命令面板（Ctrl+Shift+P） */
+  const [paletteOpen, setPaletteOpen] = useState(false);
   /** 检索跳转意图：滚到这条消息并短暂描边；token 每次递增以重播同一命中 */
   const [messageFocus, setMessageFocus] = useState<{ messageIndex: number; token: number } | null>(null);
   const searchFocusSeqRef = useRef(0);
@@ -1105,6 +1109,12 @@ export default function App() {
           /* 存储不可用时仍然刷新，至少先解除当前渲染 */
         }
         window.location.reload();
+        return;
+      }
+      if (event.key.toLowerCase() === "p" && event.shiftKey && !event.altKey) {
+        // Ctrl+Shift+P 全局命令面板
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
         return;
       }
       if (event.key.toLowerCase() === "p" && !event.altKey && !event.shiftKey) {
@@ -1524,6 +1534,8 @@ export default function App() {
       closeAction: settings?.closeAction ?? "ask",
       language: settings?.language ?? "system",
       speechStyle: settings?.speechStyle ?? "normal",
+      agentName: settings?.agentName ?? "",
+      userName: settings?.userName ?? "",
       progressPillDismiss: settings?.progressPillDismiss ?? "commit",
       silentUpdate: settings?.silentUpdate ?? true,
       notifications: settings?.notifications ?? true,
@@ -1553,6 +1565,8 @@ export default function App() {
       settings?.closeAction,
       settings?.language,
       settings?.speechStyle,
+      settings?.agentName,
+      settings?.userName,
       settings?.progressPillDismiss,
       settings?.silentUpdate,
       settings?.notifications,
@@ -2714,9 +2728,12 @@ export default function App() {
           callId: event.callId ?? "",
           questions: event.questions ?? [],
         });
-        // 模型反问：回合挂起等用户回答，弹系统通知提醒（点击通知唤回窗口）
+        // 模型反问：回合挂起等用户回答，弹系统通知提醒（点击通知切回该会话）
         if (notificationsEnabledRef.current) {
-          void window.meow.notify("VeyraWorker", t("notify.asking")).catch(() => undefined);
+          const notifyFile =
+            sessionsRef.current.find((item) => item.id === askId)?.filePath ??
+            sessionsRef.current.find((item) => item.id === mainSessionIdRef.current)?.filePath;
+          void window.meow.notify("VeyraWorker", t("notify.asking"), notifyFile).catch(() => undefined);
         }
         return;
       }
@@ -3275,7 +3292,13 @@ export default function App() {
               const oldest = notifiedTurnsRef.current.values().next().value;
               if (oldest) notifiedTurnsRef.current.delete(oldest);
             }
-            void window.meow.notify("VeyraWorker", t(notifyKey)).catch(() => undefined);
+            void window.meow
+              .notify(
+                "VeyraWorker",
+                t(notifyKey),
+                sessionsRef.current.find((item) => item.id === event.sessionId)?.filePath,
+              )
+              .catch(() => undefined);
           }
         }
       }
@@ -4058,6 +4081,17 @@ export default function App() {
     if (nextSpeechStyle !== undefined) {
       setSettings((prev) => (prev ? { ...prev, speechStyle: nextSpeechStyle } : prev));
     }
+    // 称呼：输入时就地更新，落盘失败再回滚
+    const nextAgentName = prefs.agentName;
+    const nextUserName = prefs.userName;
+    const previousAgentName = settings?.agentName ?? "";
+    const previousUserName = settings?.userName ?? "";
+    if (nextAgentName !== undefined) {
+      setSettings((prev) => (prev ? { ...prev, agentName: nextAgentName } : prev));
+    }
+    if (nextUserName !== undefined) {
+      setSettings((prev) => (prev ? { ...prev, userName: nextUserName } : prev));
+    }
     // 系统通知开关同理：点一下立刻变，落盘失败再回滚，避免"点了没反应"
     const nextNotifications = prefs.notifications;
     const previousNotifications = settings?.notifications ?? true;
@@ -4204,6 +4238,19 @@ export default function App() {
           );
         }
       }
+      // 称呼：运行中热切换；下一回合用新的 in-history 注记覆盖旧称呼
+      if (nextAgentName !== undefined || nextUserName !== undefined) {
+        try {
+          await setAgentIdentity({
+            agentName: nextAgentName ?? settings?.agentName ?? "",
+            userName: nextUserName ?? settings?.userName ?? "",
+          });
+        } catch (err) {
+          pushError(
+            `称呼已保存，重启 VeyraWorker 后生效：${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
       // 网页搜索/抓取：运行中热切换；失败不回滚偏好（下次启动仍会生效）
       const webPatch: WebOptionsPatch = {
         ...(nextWebSearchProvider !== undefined
@@ -4243,6 +4290,12 @@ export default function App() {
       if (nextSpeechStyle !== undefined) {
         setSettings((prev) => (prev ? { ...prev, speechStyle: previousSpeechStyle } : prev));
       }
+      if (nextAgentName !== undefined) {
+        setSettings((prev) => (prev ? { ...prev, agentName: previousAgentName } : prev));
+      }
+      if (nextUserName !== undefined) {
+        setSettings((prev) => (prev ? { ...prev, userName: previousUserName } : prev));
+      }
       if (nextNotifications !== undefined) {
         setSettings((prev) => (prev ? { ...prev, notifications: previousNotifications } : prev));
       }
@@ -4277,6 +4330,8 @@ export default function App() {
   }, [
     pushError,
     settings?.speechStyle,
+    settings?.agentName,
+    settings?.userName,
     settings?.notifications,
     settings?.announcements,
     settings?.showViewTabs,
@@ -4289,6 +4344,15 @@ export default function App() {
   // ---- 界面字体（外观设置）：导入的自定义字体注册成 @font-face，选中字体写进 --font-app ----
 
   savePreferencesRef.current = savePreferences;
+
+  // 启动/设置变化时把称呼同步给运行中的 agent server（冷启动 env 之外的兜底）
+  useEffect(() => {
+    if (!settings) return;
+    void setAgentIdentity({
+      agentName: settings.agentName ?? "",
+      userName: settings.userName ?? "",
+    }).catch(() => undefined);
+  }, [settings?.agentName, settings?.userName]);
 
   const [customFonts, setCustomFonts] = useState<Array<{ family: string; url: string }>>([]);
   const reloadCustomFonts = useCallback(() => {
@@ -4956,6 +5020,28 @@ export default function App() {
     ],
   );
 
+  /**
+   * 重新生成最后一条回复：等价于「把那轮用户消息原样再发一次」。
+   * 复用编辑重发链路（检查点派生 + 重新 prompt），中间历史与文件都不动。
+   */
+  const regenerateLastReply = useCallback(() => {
+    for (let index = timeline.length - 1; index >= 0; index -= 1) {
+      const item = timeline[index];
+      if (item.kind === "message" && item.role === "user" && item.checkpointId) {
+        void editUserMessage(item.checkpointId, item.content);
+        return;
+      }
+    }
+  }, [timeline, editUserMessage]);
+
+  const canRegenerateLastReply = useMemo(
+    () =>
+      timeline.some(
+        (item) => item.kind === "message" && item.role === "user" && Boolean(item.checkpointId),
+      ),
+    [timeline],
+  );
+
   /** 预览回滚：dryRun 拿计划，打开预览对话框；确认后才真正执行。 */
   const rewindCheckpoint = useCallback(
     async (checkpointId: string, mode: RewindMode = "both") => {
@@ -5172,11 +5258,16 @@ export default function App() {
     const unsubscribeNew = window.veyra?.onTrayNewSession?.(() => {
       void trayActionsRef.current.createSession();
     });
+    // 点系统通知：带回触发通知的会话，直接切回去（后台会话完成时最有用）
+    const unsubscribeNotify = window.meow?.onNotifyClick?.((payload) => {
+      if (payload?.filePath) void trayActionsRef.current.switchSession(payload.filePath);
+    });
     // 订阅好后再握手：主进程把窗口加载期间排队的那次托盘点击补发过来
     void window.veyra?.notifyTrayReady?.();
     return () => {
       unsubscribeSwitch?.();
       unsubscribeNew?.();
+      unsubscribeNotify?.();
     };
   }, []);
 
@@ -5421,6 +5512,55 @@ export default function App() {
     removeOwnApprovals,
     removeAskingSession,
     syncRunState,
+  ]);
+
+  /** 全局命令面板条目：只放稳定可用的高频操作 */
+  const paletteItems = useMemo<CommandItem[]>(() => {
+    const items: CommandItem[] = [
+      { id: "new-chat", label: t("palette.newChat"), run: () => void createSession() },
+      {
+        id: "search",
+        label: t("palette.searchSessions"),
+        hint: "Ctrl+K",
+        run: () => setSearchOpen(true),
+      },
+      {
+        id: "quick-open",
+        label: t("palette.quickOpen"),
+        hint: "Ctrl+P",
+        run: () => sideTabs.setPaletteOpen(true),
+      },
+      {
+        id: "toggle-panel",
+        label: t("palette.togglePanel"),
+        run: () => setShowInspector((value) => !value),
+      },
+      {
+        id: "terminal",
+        label: t("palette.terminal"),
+        hint: "Ctrl+`",
+        run: () => openSideTab({ kind: "terminal" }),
+      },
+      { id: "review", label: t("palette.review"), run: () => openSideTab({ kind: "review" }) },
+      { id: "settings", label: t("palette.settings"), run: () => setView("settings") },
+    ];
+    if (canRegenerateLastReply) {
+      items.push({ id: "regenerate", label: t("palette.regenerate"), run: regenerateLastReply });
+    }
+    items.push(
+      { id: "stop", label: t("palette.stop"), run: () => void abortSession() },
+      { id: "git", label: t("palette.git"), run: () => setView("git") },
+      { id: "plugins", label: t("palette.plugins"), run: () => setView("plugins") },
+    );
+    return items;
+  }, [
+    t,
+    createSession,
+    sideTabs,
+    openSideTab,
+    canRegenerateLastReply,
+    regenerateLastReply,
+    abortSession,
   ]);
 
   /** 侧栏停止任意运行中的会话：后台会话带 sessionId，不必先切过去。 */
@@ -5840,10 +5980,15 @@ export default function App() {
           <Onboarding
             initialLanguage={settings?.language ?? getStoredPreference()}
             initialTheme={themePreference}
+            initialAgentName={settings?.agentName ?? ""}
+            initialUserName={settings?.userName ?? ""}
             providers={providers}
             replay={Boolean(settings?.onboardingCompleted)}
             onSaveLanguage={(value) => void savePreferences({ language: value })}
             onSaveTheme={(value) => void savePreferences({ theme: value })}
+            onSaveIdentity={(agentName, userName) =>
+              void savePreferences({ agentName, userName })
+            }
             onSaveProviders={(entries) => {
               // 引导里返回再连接会用同一批 id：先按 id 去重，避免同一条模型落两次
               const ids = new Set(entries.map((entry) => entry.id));
@@ -6527,6 +6672,13 @@ export default function App() {
           onCancel={() => setRewindDialog(null)}
         />
       ) : null}
+
+      {/* 全局命令面板（Ctrl+Shift+P） */}
+      <CommandPalette
+        open={paletteOpen}
+        items={paletteItems}
+        onClose={() => setPaletteOpen(false)}
+      />
 
       {/* 文件快速打开（Ctrl+P）：选中后在「文件」页签里预览 */}
       <QuickOpenDialog

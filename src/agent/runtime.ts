@@ -245,6 +245,37 @@ const MODE_NOTE_PREFIX = "Runtime context: [mode]";
 const SPEECH_STYLE_PREFIX = "Runtime context: [speech style]";
 
 /**
+ * 称呼注记：Agent 自称 / 对用户的称呼。和语色一样走 in-history 注记，
+ * 设置页改名只追加一条，不打断系统提示词前缀缓存。
+ */
+const IDENTITY_PREFIX = "Runtime context: [identity]";
+
+/** 历史里最后一条称呼注记；没有则返回 null（只看最近 30 条，被压缩挤掉会重挂）。 */
+function lastIdentityNoteFrom(messages: ChatMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0 && index >= messages.length - 30; index -= 1) {
+    const message = messages[index];
+    if (message.role !== "user" || typeof message.content !== "string") continue;
+    if (message.content.startsWith(IDENTITY_PREFIX)) return message.content;
+  }
+  return null;
+}
+
+/** 渲染称呼注记：只约束自称与称呼，不影响工具调用/代码/命令输出。 */
+function renderIdentityNote(agentName: string, userName: string): string {
+  const parts: string[] = [];
+  if (agentName) {
+    parts.push(`Your name is "${agentName}". Use this name when referring to yourself.`);
+  }
+  if (userName) {
+    parts.push(`Address the user as "${userName}" when speaking to them.`);
+  }
+  if (!parts.length) {
+    parts.push("No custom name is configured for you or the user; use neutral wording.");
+  }
+  return `${IDENTITY_PREFIX}\n${parts.join(" ")}\n\nScope: this affects only how you name yourself and address the user. It does not change tool calls, code, paths, or command output.`;
+}
+
+/**
  * fork 契约：子 Agent 复制父历史后追加在尾部（不动前缀），只约束交互方式。
  * 语色沿用父对话，是预期行为，不在这里中和。
  */
@@ -957,6 +988,36 @@ function denialOutput(decision: ApprovalDecision): string {
     : `${DENIAL_BASE}.${DENIAL_GUIDANCE}`;
 }
 
+/** 服务商明确表示「这不是正常说完」的结束原因。 */
+const TRUNCATION_FINISH_REASONS = new Set([
+  "length",
+  "max_tokens",
+  "content_filter",
+  "sensitive",
+  "refusal",
+]);
+/** 正常收尾的结束原因：其余值（网关自定义）一律视为可疑。 */
+const NORMAL_FINISH_REASONS = new Set(["stop", "tool_calls", "function_call"]);
+
+/**
+ * 判断一条助手正文是否可能没输完。
+ *
+ * 主要集中在「模型/网关说自己正常停了，但正文看起来没写完」这类无提示中断：
+ * 未闭合的代码围栏、停在汉字或连接符上（正常中文收尾几乎总带句末标点）、
+ * 或结束原因本身就不是 stop。宁可偶尔误报，也不要让用户盯着半句话猜。
+ */
+function isLikelyIncomplete(text: string, finishReason?: string): boolean {
+  if (!text.trim()) return false;
+  if (finishReason && TRUNCATION_FINISH_REASONS.has(finishReason)) return true;
+  if (finishReason && !NORMAL_FINISH_REASONS.has(finishReason)) return true;
+  const fences = text.match(/```/g)?.length ?? 0;
+  if (fences % 2 === 1) return true;
+  const tail = text.trimEnd();
+  if (tail.length < 16) return false;
+  // 末尾是汉字（后面可能跟一个未完成的连接符）：正常句子应停在 。！？ 或代码/表格/列表符号上
+  return /[\u3400-\u9fff][，、：；,;:]?$/.test(tail);
+}
+
 export class AgentRuntime {
   private providers: ProviderConfig[];
   private providerId: string;
@@ -1285,6 +1346,9 @@ export class AgentRuntime {
   }
   /** 用户可见回复的语色：server 的 /config/speech-style 可实时切换；子 Agent 不生效 */
   speechStyle: SpeechStyle = "normal";
+  /** Agent 自称 / 对用户的称呼：server 的 /config/identity 可实时切换；空 = 不指定 */
+  agentName = "";
+  userName = "";
   /** 供应商故障转移：默认关闭；server 的 /config/provider-fallback 可实时切换 */
   providerFallbackEnabled = false;
   /** 设置 → 网页搜索与获取：搜索/抓取分别选提供方；env 给初值，PUT /config/web-options 热切换。 */
@@ -1453,6 +1517,10 @@ export class AgentRuntime {
     auxProviderId?: string | null;
     /** 用户可见回复的语色：缺省普通；server 从设置/env 传入并支持热更新 */
     speechStyle?: SpeechStyle;
+    /** Agent 自称：缺省空 = 不指定；server 支持热更新 */
+    agentName?: string;
+    /** Agent 对用户的称呼：缺省空 = 不指定；server 支持热更新 */
+    userName?: string;
     /**
      * 治理模式（metis 式 admission 门禁）：off = 完全关闭；goal = 仅 goal 模式
      * 强制先 admit 再变更（默认）；always = 所有会话模式都强制。
@@ -1526,6 +1594,8 @@ export class AgentRuntime {
       onProgress: (event) => this.emit({ type: "learning_progress", ...event }),
     });
     this.speechStyle = normalizeSpeechStyle(options.speechStyle ?? readSpeechStyleFromEnv());
+    this.agentName = options.agentName?.trim() ?? "";
+    this.userName = options.userName?.trim() ?? "";
     this.providerFallbackEnabled = options.providerFallback ?? readProviderFallbackEnvDefault();
     this.governance = options.governance ?? "goal";
     this.onFileChange = options.onFileChange;
@@ -4617,6 +4687,7 @@ export class AgentRuntime {
     await this.ensurePlanContext(session);
     await this.ensureModeContext(session);
     await this.ensureSpeechStyleContext(session);
+    await this.ensureIdentityContext(session);
     // 缓存确定已过期（空闲 > TTL）时先做免费剪枝，把冷重写体积直接压小
     await this.maybeShrinkColdResume(session, provider);
     // 回合边界：上一回合下线的工具不能继续被广告
@@ -5307,12 +5378,22 @@ export class AgentRuntime {
         }
       },
       onMessageComplete: (result) => {
+        const text = result.message.content ?? "";
+        const incomplete = isLikelyIncomplete(text, result.finishReason);
+        if (incomplete) {
+          // 服务商/网关中途收尾时没有别的信号，日志留证便于排查「说到一半停住」
+          console.warn(
+            `[veyraworker] reply may be incomplete (finish_reason=${result.finishReason ?? "none"}, chars=${text.length}, tail=${JSON.stringify(text.slice(-40))})`,
+          );
+        }
         this.emit({
           type: "message_complete",
           sessionId: session.id,
-          text: result.message.content ?? "",
+          text,
           ...(result.message.reasoning ? { reasoning: result.message.reasoning } : {}),
           ...(this.thinkingMs !== null ? { thinkingMs: this.thinkingMs } : {}),
+          ...(result.finishReason ? { finishReason: result.finishReason } : {}),
+          ...(incomplete ? { incomplete: true } : {}),
         });
       },
       onError: (message) => this.emit({ type: "error", sessionId: session.id, message }),
@@ -9751,6 +9832,20 @@ export class AgentRuntime {
   /** 历史里仍有生效中的语色注记：压缩摘要需要中和口癖，但子 Agent 的正常输出不受影响。 */
   private hasStyleNote(session: SessionStore): boolean {
     return lastSpeechStyleFrom(session.effectiveMessages) !== "normal";
+  }
+
+  /**
+   * 称呼注记：Agent 自称与对用户的称呼。设置页/引导改动后，下回合追加一条新注记；
+   * 两项都清空时，如果历史里曾经设置过，也追加一条中性注记把旧称呼覆盖掉。
+   */
+  private async ensureIdentityContext(session: SessionStore): Promise<void> {
+    const agentName = this.agentName.trim();
+    const userName = this.userName.trim();
+    const previous = lastIdentityNoteFrom(session.effectiveMessages);
+    const wanted = renderIdentityNote(agentName, userName);
+    if (previous === wanted) return;
+    if (!agentName && !userName && !previous) return;
+    await session.appendContextNote(wanted, "identity");
   }
 
   /**

@@ -4,6 +4,7 @@ import { CustomSelect, type CustomSelectOption } from "../ui/CustomSelect";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { FieldRow, Section } from "../ui/Section";
+import { TextField } from "../ui/TextField";
 import { Toggle } from "../ui/Toggle";
 import {
   getAuxModel,
@@ -43,6 +44,10 @@ export function GeneralSection({
   onLanguage,
   speechStyle,
   onSpeechStyleChange,
+  agentName,
+  onAgentNameChange,
+  userName,
+  onUserNameChange,
   progressPillDismiss,
   onProgressPillDismissChange,
   silentUpdate,
@@ -71,6 +76,11 @@ export function GeneralSection({
   /** 用户可见回复的语色：普通 / 永雏塔菲 */
   speechStyle: SpeechStyle;
   onSpeechStyleChange: (value: SpeechStyle) => void;
+  /** Agent 自称 / 对用户的称呼：空 = 不指定 */
+  agentName: string;
+  onAgentNameChange: (value: string) => void;
+  userName: string;
+  onUserNameChange: (value: string) => void;
   /** 输入框上方信息胶囊的收起时机：提交后 / 对话结束后 */
   progressPillDismiss: ProgressPillDismiss;
   onProgressPillDismissChange: (value: ProgressPillDismiss) => void;
@@ -103,6 +113,17 @@ export function GeneralSection({
 }) {
   const { t } = useTranslation("settings");
   const [confirmPromptSuggestions, setConfirmPromptSuggestions] = useState(false);
+  // 称呼输入先落本地，失焦/回车才提交，避免每个按键都写盘 + 调后端
+  const [agentNameDraft, setAgentNameDraft] = useState(agentName);
+  const [userNameDraft, setUserNameDraft] = useState(userName);
+  useEffect(() => setAgentNameDraft(agentName), [agentName]);
+  useEffect(() => setUserNameDraft(userName), [userName]);
+  const commitAgentName = () => {
+    if (agentNameDraft !== agentName) onAgentNameChange(agentNameDraft);
+  };
+  const commitUserName = () => {
+    if (userNameDraft !== userName) onUserNameChange(userNameDraft);
+  };
   /** 供应商故障转移：null = 还没从服务端拿到当前值（默认关） */
   const [providerFallback, setProviderFallbackState] = useState<boolean | null>(null);
 
@@ -215,6 +236,33 @@ export function GeneralSection({
 
   return (
     <div className="mc-settings__inner">
+      <Section title={t("general.identity.section")} description={t("general.identity.desc")}>
+        <div className="mc-section__fields">
+          <TextField
+            label={t("general.identity.agentName")}
+            hint={t("general.identity.agentNameDesc")}
+            value={agentNameDraft}
+            maxLength={40}
+            onChange={(event) => setAgentNameDraft(event.target.value)}
+            onBlur={commitAgentName}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          <TextField
+            label={t("general.identity.userName")}
+            hint={t("general.identity.userNameDesc")}
+            value={userNameDraft}
+            maxLength={40}
+            onChange={(event) => setUserNameDraft(event.target.value)}
+            onBlur={commitUserName}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+        </div>
+      </Section>
+
       <Section title={t("general.section")} description={t("general.desc")}>
         <FieldRow label={t("language.title")}>
           <CustomSelect

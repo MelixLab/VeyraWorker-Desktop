@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   LuArrowLeft,
   LuArrowRight,
+  LuBot,
   LuBoxes,
   LuCheck,
   LuLanguages,
@@ -13,6 +14,7 @@ import {
   LuRocket,
   LuSearch,
   LuSun,
+  LuUserRound,
   LuX,
 } from "react-icons/lu";
 import type {
@@ -43,6 +45,8 @@ const THEME_ICONS: Record<ThemePreference, typeof LuMonitor> = {
 const STEP_ICONS: Record<OnboardingStep, typeof LuMonitor> = {
   language: LuLanguages,
   theme: LuPalette,
+  agentName: LuBot,
+  userName: LuUserRound,
   provider: LuBoxes,
   connect: LuPlug,
   finish: LuRocket,
@@ -51,6 +55,8 @@ const STEP_ICONS: Record<OnboardingStep, typeof LuMonitor> = {
 const STEP_TITLE_KEYS: Record<OnboardingStep, string> = {
   language: "language.title",
   theme: "theme.title",
+  agentName: "agentName.title",
+  userName: "userName.title",
   provider: "provider.title",
   connect: "connect.title",
   finish: "finish.title",
@@ -69,11 +75,14 @@ const EMPTY_DRAFT: ProviderSettings = {
 export type OnboardingProps = {
   initialLanguage: LanguagePreference;
   initialTheme: ThemePreference;
+  initialAgentName: string;
+  initialUserName: string;
   providers: ProviderSettings[];
   /** 从设置页重新进入：可关闭，且不影响已有配置 */
   replay: boolean;
   onSaveLanguage: (value: LanguagePreference) => void;
   onSaveTheme: (value: ThemePreference) => void;
+  onSaveIdentity: (agentName: string, userName: string) => void;
   onSaveProviders: (entries: ProviderSettings[]) => Promise<boolean>;
   onFinish: () => Promise<void>;
   onClose: () => void;
@@ -86,10 +95,13 @@ export type OnboardingProps = {
 export function Onboarding({
   initialLanguage,
   initialTheme,
+  initialAgentName,
+  initialUserName,
   providers,
   replay,
   onSaveLanguage,
   onSaveTheme,
+  onSaveIdentity,
   onSaveProviders,
   onFinish,
   onClose,
@@ -97,6 +109,8 @@ export function Onboarding({
   const [step, setStep] = useState<OnboardingStep>("language");
   const [language, setLanguage] = useState<LanguagePreference>(initialLanguage);
   const [theme, setTheme] = useState<ThemePreference>(initialTheme);
+  const [agentName, setAgentName] = useState(initialAgentName);
+  const [userName, setUserName] = useState(initialUserName);
   const [template, setTemplate] = useState<ProviderTemplate | null>(null);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<ProviderSettings | null>(null);
@@ -183,15 +197,23 @@ export function Onboarding({
 
   const back = () => {
     if (step === "theme") setStep("language");
-    else if (step === "provider") setStep("theme");
+    else if (step === "agentName") setStep("theme");
+    else if (step === "userName") setStep("agentName");
+    else if (step === "provider") setStep("userName");
     else if (step === "connect") setStep("provider");
     else if (step === "finish") setStep(template ? "connect" : "provider");
   };
 
   const next = () => {
     if (step === "language") setStep("theme");
-    else if (step === "theme") setStep("provider");
-    else if (step === "provider" && template) setStep("connect");
+    else if (step === "theme") setStep("agentName");
+    else if (step === "agentName") {
+      setStep("userName");
+    } else if (step === "userName") {
+      // 两项都填完再落盘：先问 Agent 叫什么，再问 Agent 怎么称呼用户
+      onSaveIdentity(agentName.trim(), userName.trim());
+      setStep("provider");
+    } else if (step === "provider" && template) setStep("connect");
   };
 
   const skipProvider = () => {
@@ -334,6 +356,42 @@ export function Onboarding({
             </section>
           ) : null}
 
+          {step === "agentName" ? (
+            <section className="mc-onboarding__panel mc-onboarding__panel--narrow">
+              <p className="mc-onboarding__desc">{t("agentName.desc")}</p>
+              <TextField
+                label={t("agentName.label")}
+                value={agentName}
+                maxLength={40}
+                placeholder={t("agentName.placeholder")}
+                hint={t("agentName.hint")}
+                autoFocus
+                onChange={(event) => setAgentName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") next();
+                }}
+              />
+            </section>
+          ) : null}
+
+          {step === "userName" ? (
+            <section className="mc-onboarding__panel mc-onboarding__panel--narrow">
+              <p className="mc-onboarding__desc">{t("userName.desc")}</p>
+              <TextField
+                label={t("userName.label")}
+                value={userName}
+                maxLength={40}
+                placeholder={t("userName.placeholder")}
+                hint={t("userName.hint")}
+                autoFocus
+                onChange={(event) => setUserName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") next();
+                }}
+              />
+            </section>
+          ) : null}
+
           {step === "provider" ? (
             <section className="mc-onboarding__panel">
               <TextField
@@ -434,7 +492,11 @@ export function Onboarding({
                 {t("actions.later")}
               </Button>
             ) : null}
-            {step === "language" || step === "theme" || step === "provider" ? (
+            {step === "language" ||
+            step === "theme" ||
+            step === "agentName" ||
+            step === "userName" ||
+            step === "provider" ? (
               <Button
                 variant="primary"
                 icon={<LuArrowRight size={14} />}

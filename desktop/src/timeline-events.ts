@@ -77,12 +77,14 @@ function applyTimelineEventInPlace(
     }
     case "message_complete": {
       const last = items.at(-1);
+      const incomplete = event.incomplete ? { incomplete: true } : {};
       if (last?.kind === "message" && last.role === "assistant" && last.streaming) {
         items[items.length - 1] = {
           ...last,
           content: event.text ?? last.content,
           thinking: event.reasoning ?? last.thinking,
           ...(event.thinkingMs !== undefined ? { thinkingMs: event.thinkingMs } : {}),
+          ...incomplete,
           streaming: false,
         };
       } else {
@@ -93,6 +95,7 @@ function applyTimelineEventInPlace(
           content: event.text ?? "",
           thinking: event.reasoning,
           ...(event.thinkingMs !== undefined ? { thinkingMs: event.thinkingMs } : {}),
+          ...incomplete,
         });
       }
       break;

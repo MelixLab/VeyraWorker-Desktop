@@ -323,6 +323,10 @@ export function SettingsBody({
         onLanguage={(value) => onSavePreferences({ language: value })}
         speechStyle={preferences.speechStyle ?? "normal"}
         onSpeechStyleChange={(value) => onSavePreferences({ speechStyle: value })}
+        agentName={preferences.agentName ?? ""}
+        onAgentNameChange={(value) => onSavePreferences({ agentName: value })}
+        userName={preferences.userName ?? ""}
+        onUserNameChange={(value) => onSavePreferences({ userName: value })}
         progressPillDismiss={preferences.progressPillDismiss ?? "commit"}
         onProgressPillDismissChange={(value) => onSavePreferences({ progressPillDismiss: value })}
         silentUpdate={preferences.silentUpdate ?? true}

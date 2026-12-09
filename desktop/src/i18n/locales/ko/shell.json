@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "명령 팔레트",
+    "placeholder": "작업 검색…",
+    "empty": "일치하는 작업 없음",
+    "newChat": "새 채팅",
+    "searchSessions": "세션 검색",
+    "quickOpen": "파일 빠르게 열기",
+    "togglePanel": "사이드 패널 전환",
+    "terminal": "터미널 열기",
+    "review": "변경 사항 검토",
+    "settings": "설정 열기",
+    "stop": "현재 턴 중지",
+    "regenerate": "응답 다시 생성",
+    "git": "Git 관리 열기",
+    "plugins": "플러그인 마켓 열기"
+  },
   "rail": {
     "home": "홈",
     "architecture": "Agent 아키텍처",

@@ -70,6 +70,8 @@ pub fn default_settings() -> Value {
         "closeAction": "ask",
         "language": "system",
         "speechStyle": "normal",
+        "agentName": "",
+        "userName": "",
         "progressPillDismiss": "commit",
         "defaultPermissionMode": "auto",
         "interjectMode": "queue",

@@ -598,6 +598,14 @@
     "clearFailed": "Não foi possível apagar"
   },
   "general": {
+    "identity": {
+      "section": "Identidade do agente",
+      "desc": "Defina como ele se refere a si mesmo e a você. As alterações valem a partir do próximo turno.",
+      "agentName": "Nome do agente",
+      "agentNameDesc": "Deixe em branco para usar o padrão.",
+      "userName": "Como ele te chama",
+      "userNameDesc": "Seu nome ou apelido. Deixe em branco para usar o padrão."
+    },
     "viewTabs": {
       "field": "Seletor de vista",
       "desc": "Mostra o seletor flutuante «Conversa / Rastro» acima da área principal. Oculto em conversas vazias."

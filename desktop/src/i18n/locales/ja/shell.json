@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "コマンドパレット",
+    "placeholder": "操作を検索…",
+    "empty": "一致する操作がありません",
+    "newChat": "新しいチャット",
+    "searchSessions": "セッションを検索",
+    "quickOpen": "ファイルをすばやく開く",
+    "togglePanel": "サイドパネルを切り替え",
+    "terminal": "ターミナルを開く",
+    "review": "変更を確認",
+    "settings": "設定を開く",
+    "stop": "現在のターンを停止",
+    "regenerate": "返答を再生成",
+    "git": "Git 管理を開く",
+    "plugins": "プラグインマーケットを開く"
+  },
   "rail": {
     "home": "ホーム",
     "architecture": "Agent アーキテクチャ",

@@ -292,6 +292,17 @@ pub fn start() -> anyhow::Result<Arc<ServerHandle>> {
                 cmd.env("VEYRA_WORKSPACE", workspace);
             }
         }
+        // Agent 称呼：冷启动就要带上，否则重启后要等设置页再保存一次才生效
+        if let Some(name) = settings.get("agentName").and_then(|v| v.as_str()) {
+            if !name.trim().is_empty() {
+                cmd.env("VEYRA_AGENT_NAME", name);
+            }
+        }
+        if let Some(name) = settings.get("userName").and_then(|v| v.as_str()) {
+            if !name.trim().is_empty() {
+                cmd.env("VEYRA_USER_NAME", name);
+            }
+        }
     }
 
     let mut child = cmd

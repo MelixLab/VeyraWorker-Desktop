@@ -598,6 +598,14 @@
     "clearFailed": "Could not clear learned items"
   },
   "general": {
+    "identity": {
+      "section": "Agent identity",
+      "desc": "Choose how it refers to itself and to you. Changes apply from the next turn.",
+      "agentName": "Agent name",
+      "agentNameDesc": "Leave blank to use the default.",
+      "userName": "What it calls you",
+      "userNameDesc": "Your name or nickname. Leave blank to use the default."
+    },
     "viewTabs": {
       "field": "View switcher",
       "desc": "Show the floating Chat / Trajectory switcher above the main area. Hidden for empty conversations."

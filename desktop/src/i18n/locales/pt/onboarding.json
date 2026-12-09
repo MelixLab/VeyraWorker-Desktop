@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "Qual é o nome do seu agente?",
+    "desc": "Dê um nome a ele; ele se apresentará com esse nome. Você pode deixar em branco.",
+    "label": "Nome do agente",
+    "placeholder": "ex. Veyra / Nova",
+    "hint": "Até 40 caracteres. Você pode alterar nas Configurações a qualquer momento."
+  },
+  "userName": {
+    "title": "Como ele deve te chamar?",
+    "desc": "Diga como ele deve se dirigir a você: seu nome ou apelido. Você pode deixar em branco.",
+    "label": "Seu nome",
+    "placeholder": "ex. Alex / Chefe",
+    "hint": "Até 40 caracteres. Você pode alterar nas Configurações a qualquer momento."
+  },
   "provider": {
     "title": "Escolher provedor de IA",
     "searchLabel": "Pesquisar provedores",

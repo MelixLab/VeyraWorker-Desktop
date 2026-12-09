@@ -83,6 +83,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   content,
   messageIndex,
   streaming,
+  incomplete,
   onOpenFile,
 }: {
   content: string;
@@ -90,9 +91,12 @@ export const AssistantMessage = memo(function AssistantMessage({
   messageIndex?: number;
   /** 正在流式输出：末段内容淡入，看起来像在“写” */
   streaming?: boolean;
+  /** 正文疑似没输完：底部给一个轻提示，避免用户对着半句话猜 */
+  incomplete?: boolean;
   /** 正文里的文件元素点击 → 打开右侧文件页签 */
   onOpenFile?: (path: string) => void;
 }) {
+  const { t } = useTranslation("chat");
   const slotProps = {
     content,
     streaming: Boolean(streaming),
@@ -111,6 +115,11 @@ export const AssistantMessage = memo(function AssistantMessage({
             <Markdown content={content} streaming={streaming} onOpenFile={onOpenFile} />
           </PluginWrap>
         </div>
+        {incomplete ? (
+          <div className="mc-assistant__incomplete" role="status">
+            {t("assistant.incomplete")}
+          </div>
+        ) : null}
         <div className="mc-assistant__pluginactions">
           <PluginSlot name="message.assistant.actions" props={slotProps} />
         </div>
