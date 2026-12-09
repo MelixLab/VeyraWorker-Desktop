@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuCopy } from "react-icons/lu";
-import { api } from "../../api";
+import { LuCopy, LuPencil, LuSave, LuSearch, LuX } from "react-icons/lu";
+import { api, ApiError } from "../../api";
 import { highlightToLines } from "../../code-highlight";
 import { formatNumber } from "../../i18n/format";
+import { diffLines } from "../toolviews/diff";
 import { FileIcon } from "../ui/FileIcon";
 import { MarkdownDocument } from "../ui/MarkdownDocument";
 import { OpenWithButton } from "./OpenWithButton";
@@ -219,22 +220,56 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
   const [htmlDoc, setHtmlDoc] = useState<string | null>(null);
   const [view, setView] = useState<"preview" | "source">("preview");
   const [reloadKey, setReloadKey] = useState(0);
+  // 应用内编辑：draft 非 null 即进入编辑态；保存前可切到「差异」预览行内 diff
+  const editable = kind === "text" || kind === "markdown" || kind === "html";
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [showDiff, setShowDiff] = useState(false);
+  const draftRef = useRef<string | null>(null);
+  draftRef.current = draft;
+  const dirty = draft !== null && draft !== (state.content ?? "");
+  /** 打开/保存时磁盘文件的 mtime：用于乐观并发（防止覆盖别人刚改的内容） */
+  const [mtimeMs, setMtimeMs] = useState<number | null>(null);
+  const [externalChanged, setExternalChanged] = useState(false);
+  /** 查找替换栏 */
+  const [findOpen, setFindOpen] = useState(false);
+  const [findText, setFindText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [matchIndex, setMatchIndex] = useState(0);
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const shadeRef = useRef<HTMLDivElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const savingRef = useRef(false);
+  savingRef.current = saving;
 
-  // 外部改动当前文件：重新拉取（路径按 / 归一后比较）
+  // 外部改动当前文件：编辑中只打冲突标记（不覆盖草稿），否则自动重新拉取
   useEffect(() => {
     const normalized = relativePath.split("\\").join("/");
     const off = window.veyra.onEvent((event) => {
       const payload = event as { type?: string; paths?: string[] };
       if (payload.type !== "workspace_changed" || !Array.isArray(payload.paths)) return;
-      if (payload.paths.some((item) => item.split("\\").join("/") === normalized)) {
-        setReloadKey((current) => current + 1);
+      if (!payload.paths.some((item) => item.split("\\").join("/") === normalized)) return;
+      if (draftRef.current !== null) {
+        setExternalChanged(true);
+        return;
       }
+      setReloadKey((current) => current + 1);
     });
     return off;
   }, [relativePath]);
 
   useEffect(() => {
     setView("preview");
+    setDraft(null);
+    setShowDiff(false);
+    setSaveError(null);
+    setExternalChanged(false);
+    setFindOpen(false);
+    setFindText("");
+    setReplaceText("");
+    setMatchIndex(0);
   }, [relativePath]);
 
   useEffect(() => {
@@ -246,8 +281,13 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
     const load = async () => {
       try {
         if (kind === "text" || kind === "markdown" || kind === "html") {
-          const result = await api<{ content: string }>(`/workspace/file?path=${encodeURIComponent(relativePath)}`);
-          if (!disposed) setState({ status: "ready", content: result.content });
+          const result = await api<{ content: string; mtimeMs?: number }>(
+            `/workspace/file?path=${encodeURIComponent(relativePath)}`,
+          );
+          if (!disposed) {
+            setState({ status: "ready", content: result.content });
+            setMtimeMs(typeof result.mtimeMs === "number" ? result.mtimeMs : null);
+          }
           return;
         }
         const raw = await api<{ mime: string; contentBase64: string }>(
@@ -312,6 +352,201 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
     void navigator.clipboard?.writeText(relativePath).catch(() => undefined);
   };
 
+  const beginEdit = () => {
+    setDraft(state.content ?? "");
+    setShowDiff(false);
+    setSaveError(null);
+    setExternalChanged(false);
+    setFindOpen(false);
+    setFindText("");
+    setReplaceText("");
+    setMatchIndex(0);
+  };
+
+  const cancelEdit = () => {
+    if (dirty && !window.confirm(t("filePreview.discardConfirm"))) return;
+    setDraft(null);
+    setShowDiff(false);
+    setSaveError(null);
+    setExternalChanged(false);
+    setFindOpen(false);
+  };
+
+  const clearAutoSave = () => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  };
+
+  /**
+   * 保存草稿。exit=false 用于自动保存：落盘后留在编辑态，以新内容为基线；
+   * exit=true 用于手动保存：成功后退出编辑态。
+   */
+  const persistDraft = async ({ exit, force = false }: { exit: boolean; force?: boolean }) => {
+    if (draft === null || savingRef.current) return false;
+    setSaving(true);
+    savingRef.current = true;
+    setSaveError(null);
+    try {
+      const result = await api<{ mtimeMs?: number }>(
+        `/workspace/file?path=${encodeURIComponent(relativePath)}`,
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            content: draft,
+            force,
+            ...(mtimeMs !== null ? { ifMtimeMs: mtimeMs } : {}),
+          }),
+        },
+      );
+      setState({ status: "ready", content: draft });
+      setMtimeMs(typeof result?.mtimeMs === "number" ? result.mtimeMs : null);
+      setExternalChanged(false);
+      if (exit) {
+        setDraft(null);
+        setShowDiff(false);
+        setFindOpen(false);
+      }
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        // 文件在编辑期间被外部改动：交给顶部冲突条处理
+        setExternalChanged(true);
+      }
+      setSaveError(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {
+      setSaving(false);
+      savingRef.current = false;
+    }
+  };
+
+  const saveDraft = () => void persistDraft({ exit: true });
+
+  /** 冲突处理：以磁盘内容为准，覆盖本地草稿 */
+  const reloadFromDisk = async () => {
+    try {
+      const result = await api<{ content: string; mtimeMs?: number }>(
+        `/workspace/file?path=${encodeURIComponent(relativePath)}`,
+      );
+      setState({ status: "ready", content: result.content });
+      if (draftRef.current !== null) setDraft(result.content);
+      setMtimeMs(typeof result.mtimeMs === "number" ? result.mtimeMs : null);
+      setExternalChanged(false);
+      setSaveError(null);
+      setMatchIndex(0);
+      clearAutoSave();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  // 自动保存：停止输入 1.2s 后落盘（冲突/保存中/差异预览时不写）
+  useEffect(() => {
+    if (draft === null || !dirty || externalChanged || saving) return;
+    clearAutoSave();
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      void persistDraft({ exit: false });
+    }, 1200);
+    return clearAutoSave;
+    // persistDraft 每次渲染重建；draft/dirty 变化已足够驱动自动保存
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty, externalChanged, saving]);
+
+  // 编辑态差异预览：原文 → 草稿，行内展示增删
+  const diff = useMemo(
+    () => (draft !== null ? diffLines(state.content ?? "", draft) : null),
+    [draft, state.content],
+  );
+
+  // 编辑态的语法高亮与行号
+  const draftLines = useMemo(() => (draft ?? "").split("\n"), [draft]);
+  const highlightedDraft = useMemo(
+    () => (draft !== null ? `${highlightToLines(draft, relativePath).join("\n")}\n` : ""),
+    [draft, relativePath],
+  );
+  const gutterText = useMemo(
+    () => draftLines.map((_, index) => index + 1).join("\n"),
+    [draftLines],
+  );
+
+  /** 文本域滚动时同步高亮层与行号列（不触发 React 重渲染） */
+  const syncEditorScroll = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (shadeRef.current) {
+      shadeRef.current.style.transform = `translate(${-editor.scrollLeft}px, ${-editor.scrollTop}px)`;
+    }
+    if (gutterRef.current) {
+      gutterRef.current.style.transform = `translateY(${-editor.scrollTop}px)`;
+    }
+  };
+
+  useLayoutEffect(() => {
+    syncEditorScroll();
+  }, [draft]);
+
+  // 查找匹配（大小写不敏感；代码文件足够用）
+  const matches = useMemo(() => {
+    if (!findText || draft === null) return [] as number[];
+    const haystack = draft.toLowerCase();
+    const needle = findText.toLowerCase();
+    const out: number[] = [];
+    if (!needle) return out;
+    let from = 0;
+    while (from <= haystack.length - needle.length) {
+      const at = haystack.indexOf(needle, from);
+      if (at < 0) break;
+      out.push(at);
+      from = at + needle.length;
+    }
+    return out;
+  }, [draft, findText]);
+
+  const focusMatch = (index: number) => {
+    const editor = editorRef.current;
+    const at = matches[index];
+    if (!editor || at === undefined) return;
+    editor.focus();
+    editor.setSelectionRange(at, at + findText.length);
+    // 让选中行进入视口（行高按实际字号计算）
+    const line = (draft ?? "").slice(0, at).split("\n").length - 1;
+    const lineHeight = Number.parseFloat(window.getComputedStyle(editor).lineHeight) || 22;
+    editor.scrollTop = Math.max(0, line * lineHeight - editor.clientHeight / 2);
+    syncEditorScroll();
+    setMatchIndex(index);
+  };
+
+  const findNext = (direction: 1 | -1) => {
+    if (!matches.length) return;
+    const next = (matchIndex + direction + matches.length) % matches.length;
+    focusMatch(next);
+  };
+
+  const replaceCurrent = () => {
+    if (draft === null || !matches.length) return;
+    const at = matches[Math.min(matchIndex, matches.length - 1)];
+    const nextDraft = draft.slice(0, at) + replaceText + draft.slice(at + findText.length);
+    setDraft(nextDraft);
+    window.requestAnimationFrame(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      editor.focus();
+      const caret = at + replaceText.length;
+      editor.setSelectionRange(caret, caret);
+    });
+  };
+
+  const replaceAll = () => {
+    if (draft === null || !findText) return;
+    const escaped = findText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    setDraft(draft.replace(new RegExp(escaped, "gi"), replaceText));
+    setMatchIndex(0);
+  };
+
   return (
     <div className="mc-preview">
       <div className="mc-preview__head">
@@ -319,7 +554,7 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
         <span className="mc-preview__path mc-truncate" title={relativePath}>
           {relativePath}
         </span>
-        {kind === "markdown" || kind === "html" ? (
+        {draft === null && (kind === "markdown" || kind === "html") ? (
           <div className="mc-preview__viewtoggle" role="group">
             <button
               type="button"
@@ -337,6 +572,64 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
             </button>
           </div>
         ) : null}
+        {draft === null ? (
+          editable && state.status === "ready" ? (
+            <button
+              type="button"
+              className="mc-preview__btn"
+              aria-label={t("filePreview.edit")}
+              title={t("filePreview.edit")}
+              onClick={beginEdit}
+            >
+              <LuPencil size={13} />
+            </button>
+          ) : null
+        ) : (
+          <>
+            <div className="mc-preview__viewtoggle" role="group">
+              <button type="button" data-active={!showDiff} onClick={() => setShowDiff(false)}>
+                {t("filePreview.edit")}
+              </button>
+              <button
+                type="button"
+                data-active={showDiff}
+                disabled={!diff || (diff.added === 0 && diff.removed === 0)}
+                onClick={() => setShowDiff(true)}
+              >
+                {t("filePreview.diff")}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="mc-preview__btn"
+              aria-label={t("filePreview.find")}
+              title={t("filePreview.find")}
+              data-active={findOpen}
+              onClick={() => setFindOpen((value) => !value)}
+            >
+              <LuSearch size={13} />
+            </button>
+            <button
+              type="button"
+              className="mc-preview__btn"
+              aria-label={t("filePreview.cancel")}
+              title={t("filePreview.cancel")}
+              onClick={cancelEdit}
+            >
+              <LuX size={13} />
+            </button>
+            <button
+              type="button"
+              className="mc-preview__btn"
+              aria-label={t("filePreview.save")}
+              title={saving ? t("filePreview.saving") : t("filePreview.save")}
+              disabled={!dirty || saving}
+              onClick={() => void saveDraft()}
+            >
+              <LuSave size={13} />
+            </button>
+          </>
+        )}
         <button type="button" className="mc-preview__btn" aria-label={t("filePreview.copyPath")} title={t("filePreview.copyPath")} onClick={copyPath}>
           <LuCopy size={13} />
         </button>
@@ -346,7 +639,170 @@ export function FilePreview({ path: relativePath, workspace }: { path: string; w
         />
       </div>
 
-      {state.status === "loading" ? (
+      {draft !== null && findOpen ? (
+        <div className="mc-preview__findbar">
+          <input
+            className="mc-preview__findinput"
+            autoFocus
+            value={findText}
+            placeholder={t("filePreview.find")}
+            onChange={(event) => {
+              setFindText(event.target.value);
+              setMatchIndex(0);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                findNext(event.shiftKey ? -1 : 1);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setFindOpen(false);
+              }
+            }}
+          />
+          <span className="mc-preview__findcount">
+            {findText
+              ? matches.length
+                ? `${Math.min(matchIndex + 1, matches.length)}/${matches.length}`
+                : t("filePreview.noMatches")
+              : ""}
+          </span>
+          <button type="button" className="mc-preview__findbtn" title={t("filePreview.prevMatch")} onClick={() => findNext(-1)}>
+            ↑
+          </button>
+          <button type="button" className="mc-preview__findbtn" title={t("filePreview.nextMatch")} onClick={() => findNext(1)}>
+            ↓
+          </button>
+          <input
+            className="mc-preview__findinput"
+            value={replaceText}
+            placeholder={t("filePreview.replace")}
+            onChange={(event) => setReplaceText(event.target.value)}
+          />
+          <button type="button" className="mc-preview__findbtn" onClick={replaceCurrent} disabled={!matches.length}>
+            {t("filePreview.replace")}
+          </button>
+          <button type="button" className="mc-preview__findbtn" onClick={replaceAll} disabled={!findText}>
+            {t("filePreview.replaceAll")}
+          </button>
+          <button
+            type="button"
+            className="mc-preview__findbtn"
+            aria-label={t("filePreview.cancel")}
+            onClick={() => setFindOpen(false)}
+          >
+            <LuX size={12} />
+          </button>
+        </div>
+      ) : null}
+
+      {externalChanged ? (
+        <div className="mc-preview__conflict" role="alert">
+          <span className="mc-truncate">{t("filePreview.externalChanged")}</span>
+          <button type="button" className="mc-preview__findbtn" onClick={() => void reloadFromDisk()}>
+            {t("filePreview.reload")}
+          </button>
+          <button
+            type="button"
+            className="mc-preview__findbtn"
+            onClick={() => void persistDraft({ exit: false, force: true })}
+          >
+            {t("filePreview.overwrite")}
+          </button>
+        </div>
+      ) : null}
+
+      {saveError ? (
+        <p className="mc-preview__error" role="alert">
+          {t("filePreview.saveFailed", { message: saveError })}
+        </p>
+      ) : null}
+
+      {draft !== null ? (
+        showDiff && diff ? (
+          <div className="mc-preview__body mc-preview__diff">
+            {diff.rows.map((row, index) => (
+              <div className="mc-preview__line" data-kind={row.kind} key={index}>
+                <span className="mc-preview__no">{row.newNo ?? row.oldNo ?? ""}</span>
+                <span className="mc-preview__text">
+                  {row.kind === "add" ? "+ " : row.kind === "del" ? "- " : "  "}
+                  {row.text || " "}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mc-preview__editorshell">
+            <div className="mc-preview__gutter" aria-hidden="true">
+              <div className="mc-preview__guttertext" ref={gutterRef}>
+                {gutterText}
+              </div>
+            </div>
+            <div className="mc-preview__editorpane">
+              <div className="mc-preview__shade" aria-hidden="true">
+                <div
+                  className="mc-preview__shadetext"
+                  ref={shadeRef}
+                  dangerouslySetInnerHTML={{ __html: highlightedDraft }}
+                />
+              </div>
+              <textarea
+                ref={editorRef}
+                className="mc-preview__editor"
+                value={draft}
+                aria-label={relativePath}
+                spellCheck={false}
+                onScroll={syncEditorScroll}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+                    event.preventDefault();
+                    void saveDraft();
+                    return;
+                  }
+                  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+                    event.preventDefault();
+                    setFindOpen(true);
+                    window.requestAnimationFrame(() => {
+                      document.querySelector<HTMLInputElement>(".mc-preview__findinput")?.focus();
+                    });
+                    return;
+                  }
+                  if (event.key === "Tab") {
+                    // 保留缩进：Tab 插入两个空格，而不是把焦点移走
+                    event.preventDefault();
+                    const target = event.currentTarget;
+                    const start = target.selectionStart;
+                    const end = target.selectionEnd;
+                    setDraft(`${draft.slice(0, start)}  ${draft.slice(end)}`);
+                    window.requestAnimationFrame(() => {
+                      target.setSelectionRange(start + 2, start + 2);
+                    });
+                    return;
+                  }
+                  if (event.key === "Enter") {
+                    // 自动缩进：新行沿用当前行的前导空白
+                    const target = event.currentTarget;
+                    const start = target.selectionStart;
+                    const lineStart = draft.lastIndexOf("\n", start - 1) + 1;
+                    const indent = /^[ \t]*/.exec(draft.slice(lineStart, start))?.[0] ?? "";
+                    if (indent) {
+                      event.preventDefault();
+                      const caret = start + 1 + indent.length;
+                      setDraft(
+                        `${draft.slice(0, start)}\n${indent}${draft.slice(target.selectionEnd)}`,
+                      );
+                      window.requestAnimationFrame(() => {
+                        target.setSelectionRange(caret, caret);
+                      });
+                    }
+                  }
+                }}
+              />
+            </div>
+          </div>
+        )
+      ) : state.status === "loading" ? (
         <p className="mc-preview__empty">{t("filePreview.loading")}</p>
       ) : state.status === "error" ? (
         <p className="mc-preview__empty">{state.message}</p>

@@ -598,6 +598,14 @@
     "clearFailed": "No se pudo borrar"
   },
   "general": {
+    "identity": {
+      "section": "Identidad del agente",
+      "desc": "Elige cómo se refiere a sí mismo y a ti. Los cambios se aplican desde el siguiente turno.",
+      "agentName": "Nombre del agente",
+      "agentNameDesc": "Déjalo en blanco para usar el nombre predeterminado.",
+      "userName": "Cómo te llama",
+      "userNameDesc": "Tu nombre o apodo. Déjalo en blanco para usar el predeterminado."
+    },
     "viewTabs": {
       "field": "Selector de vista",
       "desc": "Muestra el selector flotante «Conversación / Trayectoria» sobre el área principal. Oculto en conversaciones vacías."

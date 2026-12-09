@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "命令面板",
+    "placeholder": "搜索操作…",
+    "empty": "没有匹配的操作",
+    "newChat": "新建对话",
+    "searchSessions": "搜索会话",
+    "quickOpen": "快速打开文件",
+    "togglePanel": "显示/收起右侧栏",
+    "terminal": "打开终端",
+    "review": "审阅改动",
+    "settings": "打开设置",
+    "stop": "停止当前回合",
+    "regenerate": "重新生成回复",
+    "git": "打开 Git 管理",
+    "plugins": "打开插件市场"
+  },
   "rail": {
     "home": "主页",
     "architecture": "Agent 架构",

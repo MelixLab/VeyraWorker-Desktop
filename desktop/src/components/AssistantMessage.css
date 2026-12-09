@@ -32,10 +32,22 @@
 .mc-assistant__pluginactions:empty {
   display: none;
 }
+
 .mc-assistant__body {
   position: relative;
   color: var(--fg);
   font-size: var(--fs-base);
+}
+
+/* 疑似截断提示：轻量一行，提示可以发送「继续」接上，不抢正文注意力 */
+.mc-assistant__incomplete {
+  margin-top: 2px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
 
 /* ---- 思考过程（主聊天与悬浮岛共用 ThinkingRow）：外观与工具行一致（复用 mc-toolrow），这里只保留正文排版 ---- */

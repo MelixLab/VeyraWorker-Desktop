@@ -113,6 +113,10 @@ export type MeowEvent = {
   delta?: string;
   text?: string;
   message?: string;
+  /** message_complete：服务商返回的结束原因（stop / length / content_filter…） */
+  finishReason?: string;
+  /** message_complete：正文疑似没输完（输出上限 / 未闭合围栏 / 停在句中） */
+  incomplete?: boolean;
   inputTokens?: number;
   outputTokens?: number;
   /** session_title 事件：AI 生成或手动设置后的会话标题 */
@@ -701,6 +705,10 @@ export type Preferences = {
   language?: LanguagePreference;
   /** 用户可见回复的语色：默认 normal；切换走轻量通道，不重启 server */
   speechStyle?: SpeechStyle;
+  /** Agent 自称：为空则使用默认称呼 */
+  agentName?: string;
+  /** Agent 对用户的称呼：为空则使用默认称呼 */
+  userName?: string;
   /** 输入框上方信息胶囊的收起时机：默认 commit（提交后消失） */
   progressPillDismiss?: ProgressPillDismiss;
   /** 下次新建会话的默认工作区；切换走轻量通道，不重启 server */
@@ -1048,6 +1056,10 @@ export type Settings = {
   language?: LanguagePreference;
   /** 用户可见回复的语色：默认 normal */
   speechStyle?: SpeechStyle;
+  /** Agent 自称：为空则使用默认称呼 */
+  agentName?: string;
+  /** Agent 对用户的称呼：为空则使用默认称呼 */
+  userName?: string;
   /** 输入框上方信息胶囊的收起时机：commit = 提交后消失 / turn-end = 对话结束后消失 */
   progressPillDismiss?: ProgressPillDismiss;
   /** 网络代理模式：direct / system / manual */
@@ -1822,6 +1834,21 @@ export async function setSpeechStyle(style: SpeechStyle): Promise<{ style: Speec
   });
 }
 
+/** Agent 称呼（Agent 自称 / 对用户的称呼）：运行中实时生效；落盘走 savePreferences */
+export type AgentIdentity = { agentName: string; userName: string };
+
+export async function getAgentIdentity(): Promise<AgentIdentity> {
+  return api<AgentIdentity>("/config/identity");
+}
+
+export async function setAgentIdentity(identity: AgentIdentity): Promise<AgentIdentity> {
+  return api<AgentIdentity>("/config/identity", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(identity),
+  });
+}
+
 /** 命令沙箱：运行中实时切换；落盘走 saveProviderPrefs({ sandbox }) */
 export async function getSandbox(): Promise<SandboxStatus> {
   return api<SandboxStatus>("/config/sandbox");
@@ -2432,6 +2459,8 @@ type TimelineMessage = {
   /** 思考时长（毫秒）：思考块右侧显示（实时来自事件，回放来自消息存档） */
   thinkingMs?: number;
   streaming?: boolean;
+  /** 正文疑似没输完：气泡底部给一个轻提示（可发送「继续」） */
+  incomplete?: boolean;
   /** 用户消息附带的图片（仅本进程内存，重载会话后不再保留） */
   images?: TimelineImage[];
   /** 历史回放时该消息在 messagesForClient 里的下标；全文检索跳转锚点用（流式消息无此值） */

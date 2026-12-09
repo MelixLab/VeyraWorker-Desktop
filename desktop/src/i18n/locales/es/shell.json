@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "Paleta de comandos",
+    "placeholder": "Buscar acciones…",
+    "empty": "No hay acciones coincidentes",
+    "newChat": "Nuevo chat",
+    "searchSessions": "Buscar sesiones",
+    "quickOpen": "Abrir archivo rápido",
+    "togglePanel": "Alternar panel lateral",
+    "terminal": "Abrir terminal",
+    "review": "Revisar cambios",
+    "settings": "Abrir ajustes",
+    "stop": "Detener el turno actual",
+    "regenerate": "Regenerar respuesta",
+    "git": "Abrir gestión de Git",
+    "plugins": "Abrir mercado de plugins"
+  },
   "rail": {
     "home": "Inicio",
     "architecture": "Arquitectura del agente",

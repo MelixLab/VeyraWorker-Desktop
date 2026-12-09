@@ -2,7 +2,7 @@
 //!
 //! 这些在原版是 Electron 主进程的 ipcMain 处理器，Tauri 里对应成命令。
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 #[tauri::command]
 pub async fn veyra_window(app: AppHandle, action: String) -> Result<(), String> {
@@ -145,11 +145,18 @@ pub fn register_toast_identity() {
 }
 
 /// 系统通知：任务完成 / 中止 / 中断 / 出错 / 模型提问时提示；点击通知唤回主窗口
+/// 并带上触发通知的会话路径，前端据此直接切回对应会话。
 #[tauri::command]
-pub async fn veyra_notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+pub async fn veyra_notify(
+    app: AppHandle,
+    title: String,
+    body: String,
+    file_path: Option<String>,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
         let handle = app.clone();
+        let target = file_path.clone();
         tauri::async_runtime::spawn_blocking(move || {
             use tauri_winrt_notification::Toast;
             let _ = Toast::new(TOAST_APP_ID)
@@ -157,6 +164,9 @@ pub async fn veyra_notify(app: AppHandle, title: String, body: String) -> Result
                 .text1(&body)
                 .on_activated(move |_| {
                     show_main_window(&handle);
+                    if let Some(path) = target.clone() {
+                        let _ = handle.emit("veyra-notify-click", serde_json::json!({ "filePath": path }));
+                    }
                     Ok(())
                 })
                 .show();
@@ -165,7 +175,7 @@ pub async fn veyra_notify(app: AppHandle, title: String, body: String) -> Result
     }
     #[cfg(not(windows))]
     {
-        let _ = (app, title, body);
+        let _ = (app, title, body, file_path);
         Ok(())
     }
 }

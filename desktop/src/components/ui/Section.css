@@ -45,6 +45,19 @@
   overflow: hidden;
 }
 
+/* 直接堆在卡片里的整行表单字段：与 FieldRow 同样的内边距；输入框收窄并居中 */
+.mc-section__fields {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.mc-section__fields .mc-field {
+  width: 100%;
+  max-width: 360px;
+}
+
 /* ---- 一行字段 ---- */
 .mc-fieldrow {
   display: flex;

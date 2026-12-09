@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "Agent 叫什麼？",
+    "desc": "給它起個名字，之後它會用這個名字介紹自己。留空也可以。",
+    "label": "Agent 名稱",
+    "placeholder": "例如：小維 / Veyra",
+    "hint": "最多 40 個字元，隨時可在設定裡修改。"
+  },
+  "userName": {
+    "title": "Agent 叫你什麼？",
+    "desc": "告訴它該怎麼稱呼你，比如名字或暱稱。留空也可以。",
+    "label": "你的稱呼",
+    "placeholder": "例如：阿銀 / 老闆",
+    "hint": "最多 40 個字元，隨時可在設定裡修改。"
+  },
   "provider": {
     "title": "選擇 AI 服務商",
     "searchLabel": "搜尋服務商",

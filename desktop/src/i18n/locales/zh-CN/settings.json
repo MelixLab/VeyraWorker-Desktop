@@ -598,6 +598,14 @@
     "clearFailed": "清除失败"
   },
   "general": {
+    "identity": {
+      "section": "Agent 称呼",
+      "desc": "设置它如何自称、如何称呼你；改动从下一回合开始生效。",
+      "agentName": "Agent 自称",
+      "agentNameDesc": "留空则使用默认称呼。",
+      "userName": "Agent 对你的称呼",
+      "userNameDesc": "例如你的名字或昵称；留空则使用默认称呼。"
+    },
     "viewTabs": {
       "field": "视图切换",
       "desc": "在主区域顶部显示「对话 / 轨迹」悬浮切换；新会话没有消息时不显示。"

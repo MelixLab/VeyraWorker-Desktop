@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "Agent 이름은 무엇인가요?",
+    "desc": "이름을 지어 주세요. 그 이름으로 자기소개를 합니다. 비워 두어도 됩니다.",
+    "label": "Agent 이름",
+    "placeholder": "예: Veyra / Nova",
+    "hint": "최대 40자. 설정에서 언제든 변경할 수 있습니다."
+  },
+  "userName": {
+    "title": "당신을 어떻게 부를까요?",
+    "desc": "당신을 부를 이름이나 별명을 알려 주세요. 비워 두어도 됩니다.",
+    "label": "당신의 이름",
+    "placeholder": "예: Alex / 보스",
+    "hint": "최대 40자. 설정에서 언제든 변경할 수 있습니다."
+  },
   "provider": {
     "title": "AI 프로바이더 선택",
     "searchLabel": "프로바이더 검색",

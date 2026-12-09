@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "思考プロセス",
     "thinkingInProgress": "思考中…",
-    "thinkingDone": "思考済み"
+    "thinkingDone": "思考済み",
+    "incomplete": "返答が途中で切れている可能性があります。「続けて」と送信すると再開します。",
+    "regenerate": "再生成"
   },
   "status": {
     "idle": "おやつタイム",

@@ -341,8 +341,8 @@ function modelTokens(model: string): string[] {
  *  2. 品牌词出现在模型名任意位置 —— 只对足够独特的词生效（见 MODEL_ICON_RULES 的 anywhere）。
  * 返回 undefined 表示认不出品牌，调用方用 `"meow"`（VeyraWorker 自己的 Logo）兜底。
  */
-export function modelIconKey(model: string): string | undefined {
-  const trimmed = model.trim().toLowerCase();
+export function modelIconKey(model: string | null | undefined): string | undefined {
+  const trimmed = (model ?? "").trim().toLowerCase();
   if (!trimmed) return undefined;
   // 聚合平台前缀（openrouter 的 vendor/model）取最后一段做「开头」判定
   const bare = trimmed.slice(trimmed.lastIndexOf("/") + 1);
@@ -366,7 +366,7 @@ export function modelIconKey(model: string): string | undefined {
  * "DeepSeek-Flash"；反过来 ID 准确时不被用户随手改的显示名带偏。
  */
 export function providerModelIconKey(provider: {
-  model: string;
+  model?: string | null;
   displayName?: string | null;
 }): string {
   return modelIconKey(provider.model) ?? modelIconKey(provider.displayName ?? "") ?? "meow";

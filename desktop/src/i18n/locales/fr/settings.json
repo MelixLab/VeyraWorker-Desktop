@@ -598,6 +598,14 @@
     "clearFailed": "L'effacement a échoué"
   },
   "general": {
+    "identity": {
+      "section": "Identité de l'agent",
+      "desc": "Choisissez comment il se désigne et comment il vous appelle. Les changements s'appliquent au tour suivant.",
+      "agentName": "Nom de l'agent",
+      "agentNameDesc": "Laissez vide pour utiliser le nom par défaut.",
+      "userName": "Comment il vous appelle",
+      "userNameDesc": "Votre nom ou surnom. Laissez vide pour la valeur par défaut."
+    },
     "viewTabs": {
       "field": "Sélecteur de vue",
       "desc": "Affiche le sélecteur flottant « Conversation / Trace » au-dessus de la zone principale. Masqué pour les conversations vides."
