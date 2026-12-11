@@ -24,6 +24,18 @@ a { color: inherit; }
 .mw-chatheader .mc-header__bar { min-height: 42px; padding: 4px clamp(10px, 3vw, 20px); }
 .mw-chatheader .mc-header__name { font-size: var(--fs-base); }
 
+/* EmptyHero 的桌面字号是 clamp(24px, 5vw, 34px)，390px 宽的手机上 5vw 只有 19px，
+   却仍按 24px 下限排 —— 一句「MEMZUAC，今天想做点什么？」直接撑出屏幕。
+   手机上按容器宽度重新给一档，并允许折行。 */
+.mw-stream .mc-empty { padding: 24px 12px; }
+.mw-stream .mc-empty__text,
+.mw-stream .mc-empty__text--hero {
+  max-width: 100%;
+  font-size: clamp(19px, 6.4vw, 26px);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .notice { padding: 6px clamp(10px, 3vw, 20px); background: var(--danger-surface); color: var(--danger); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .mw-context { display: flex; flex-direction: column; gap: 8px; padding: 8px clamp(10px, 3vw, 20px); background: var(--bg-panel); color: var(--fg-subtle); }
 .mw-context small { font-size: var(--fs-sm); }

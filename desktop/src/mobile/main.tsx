@@ -30,6 +30,7 @@ import '../theme/code-highlight.css';
 // 桌面壳用的是 .mc-header / .mc-convpanel / .mc-rail / .mc-stream 这些类名，
 // 它们的样式分别挂在各组件文件里，手机壳没有那层组件树，必须显式引入。
 import '../components/AppShell.css';
+import '../components/TitleBar.css';
 import '../components/ChatHeader.css';
 import '../components/ConversationPanel.css';
 import '../components/MessageList.css';
