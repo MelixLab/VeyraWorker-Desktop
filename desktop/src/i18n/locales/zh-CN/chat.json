@@ -343,6 +343,10 @@
     "tokens": "使用 Token",
     "time": "对话时间",
     "creditsUsed": "已用 {{value}}",
-    "creditsHint": "本轮对话消耗的积分"
+    "creditsHint": "本轮对话消耗的积分",
+    "deleteDialogTitle": "删除这一轮对话？",
+    "deleteDialogDesc": "这一轮的提问和回答都会被删掉，对话本身和其它轮次不受影响。删除后不可恢复。",
+    "cancel": "取消",
+    "deleteConfirm": "删除这一轮"
   }
 }

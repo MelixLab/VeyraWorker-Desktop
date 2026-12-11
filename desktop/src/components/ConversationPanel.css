@@ -57,7 +57,7 @@
   margin-bottom: 12px;
 }
 
-/* 项目行：文件夹图标 + 名称 + 悬停浮出的操作钮；当前工作区的行带圆角底高亮 */
+/* 项目行：文件夹图标 + 名称 + 悬停浮出的操作钮 */
 .mc-convpanel__grouprow {
   position: relative;
   display: flex;
@@ -70,9 +70,13 @@
 .mc-convpanel__grouprow:hover {
   background: var(--surface);
 }
-.mc-convpanel__grouprow[data-active="true"] {
-  background: var(--surface-hover);
-}
+/*
+ * 「当前工作区」的文件夹行**不再加灰底**。
+ *
+ * 之前它和选中会话用同一档 surface-hover 背景块，一眼看过去像有两个
+ * 东西同时被选中（文件夹 + 会话），很容易误读成「选中的是文件夹」。
+ * 现在文件夹行只保留图标颜色变深这一个弱提示，选中态专属会话行。
+ */
 
 .mc-convpanel__groupname {
   display: flex;

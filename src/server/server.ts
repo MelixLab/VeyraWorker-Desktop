@@ -1,4 +1,5 @@
 import http from "node:http";
+import { startStallMonitor } from "./stall-monitor.js";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import os from "node:os";
@@ -56,6 +57,8 @@ import {
   renameHarnessArchitecture,
   saveHarnessDocument,
 } from "../agent/harness-document.js";
+import { mobileControl } from './mobile-control.js';
+import { createMobilePublisher, mobileSessionId } from "./mobile-publisher.js";
 import { SessionStore, newEntryId, sessionFileName } from "../agent/session-store.js";
 import { deriveSessionAtCheckpoint } from "./session-derive.js";
 import {
@@ -226,7 +229,25 @@ function splitPluginCommandPrompt(
 
 type SseClient = {
   response: import("node:http").ServerResponse;
+  /**
+   * 背压队列。
+   *
+   * Node 的 `write()` 在内核缓冲满时返回 false —— 表示「先别再写了，等我 drain」。
+   * 忽略这个信号会让未发出的数据在进程内存里无限堆积：多任务并行时事件量暴增，
+   * 客户端消费不过来，内存一路涨，GC 开始频繁介入，最终事件循环被卡死。
+   * 用户看到的就是「界面整个卡住、F12 都唤不出来，过一会儿闪一下然后断开」。
+   *
+   * 这里把帧排进队列，等 drain 再续写；队列本身也有上限，超了就丢最旧的
+   * （增量文本丢一帧只是少几个字，比整个后端卡死好得多）。
+   */
+  queue: string[];
+  queuedChars: number;
+  draining: boolean;
 };
+
+/** 单个 SSE 连接允许积压的上限：超过就丢最旧的帧 */
+const SSE_CLIENT_QUEUE_MAX_CHARS = 1_000_000;
+const SSE_CLIENT_QUEUE_MAX_FRAMES = 2_000;
 
 type BufferedSseEvent = {
   seq: number;
@@ -759,6 +780,15 @@ export async function startServer(options: { port?: number; token?: string } = {
   delete process.env.VEYRA_MAGPIE_FILE;
   delete process.env.VEYRA_PROVIDER_PREFS;
   const sessionsDir = process.env.VEYRA_SESSIONS_DIR ?? DEFAULT_SESSIONS_DIR;
+  let mobile = createMobilePublisher(sessionsDir, process.env.MEOW_MOBILE_RELAY_URL, process.env.MEOW_MOBILE_PUBLISH_TOKEN);
+  delete process.env.MEOW_MOBILE_PUBLISH_TOKEN;
+  const control = mobileControl(path.join(process.env.LOCALAPPDATA ?? path.dirname(sessionsDir), 'VeyraWorker', 'mobile-control'), relay => {
+    const publisher = createMobilePublisher(sessionsDir, relay.base, relay.token, true)!;
+    mobile = publisher;
+    pollMobile(publisher);
+    void publisher.backfill().catch(() => undefined);
+    return () => { publisher.close(); mobile = undefined; };
+  }, !!mobile);
   /** 诊断日志与 sessions 同级：<agent>/logs，随数据目录迁移一起搬走 */
   const agentLogDir = process.env.VEYRA_LOG_DIR ?? path.join(path.dirname(sessionsDir), "logs");
   const agentLogger = createAgentLogger({ dir: agentLogDir });
@@ -952,11 +982,67 @@ export async function startServer(options: { port?: number; token?: string } = {
       replayChars -= removed.frame.length;
     }
     for (const client of clients) {
+      enqueueFrame(client, frame);
+    }
+  };
+
+  /**
+   * 往一个 SSE 连接投递一帧，处理背压。
+   *
+   * - 队列已空且能直接写下去：直接 write，省一次排队；
+   * - write 返回 false（内核缓冲满）：标记 draining，后续帧全部排队，
+   *   等 'drain' 事件再继续；
+   * - 队列超过上限：丢最旧的帧。宁可丢几段增量文本，也不能把进程内存撑爆。
+   */
+  const enqueueFrame = (client: SseClient, frame: string) => {
+    if (client.draining) {
+      client.queue.push(frame);
+      client.queuedChars += frame.length;
+      // 超限：从头部丢弃，直到回到上限内
+      while (
+        client.queue.length > 1 &&
+        (client.queuedChars > SSE_CLIENT_QUEUE_MAX_CHARS ||
+          client.queue.length > SSE_CLIENT_QUEUE_MAX_FRAMES)
+      ) {
+        const dropped = client.queue.shift();
+        if (!dropped) break;
+        client.queuedChars -= dropped.length;
+      }
+      return;
+    }
+
+    try {
+      const ok = client.response.write(frame);
+      if (!ok) {
+        // 内核缓冲已满：从这里开始排队，等 drain
+        client.draining = true;
+      }
+    } catch {
+      // 半开连接写失败不能冒泡到 runtime 打断回合
+      clients.delete(client);
+    }
+  };
+
+  /** drain 之后把积压的帧一次写出去（仍然尊重 write 的返回值） */
+  const flushClientQueue = (client: SseClient) => {
+    client.draining = false;
+    while (client.queue.length) {
+      const frame = client.queue[0];
+      if (frame === undefined) break;
       try {
-        client.response.write(frame);
+        const ok = client.response.write(frame);
+        client.queue.shift();
+        client.queuedChars -= frame.length;
+        if (!ok) {
+          // 又满了：继续排队等下一次 drain
+          client.draining = true;
+          return;
+        }
       } catch {
-        // 半开连接写失败不能冒泡到 runtime 打断回合
+        client.queue.length = 0;
+        client.queuedChars = 0;
         clients.delete(client);
+        return;
       }
     }
   };
@@ -988,7 +1074,10 @@ export async function startServer(options: { port?: number; token?: string } = {
       speechStyle,
       traceSink,
     });
-    instance.onEvent((event) => broadcast({ ...event, traceId: instance.getTraceId() }));
+    instance.onEvent((event) => {
+      mobile?.observe(instance.current, event, event.type === "assistant_delta" ? instance.publicDraftText : "");
+      broadcast({ ...event, traceId: instance.getTraceId() });
+    });
     return instance;
   };
   let runtime = createRuntime(workspace, providers, providerId);
@@ -1211,18 +1300,15 @@ export async function startServer(options: { port?: number; token?: string } = {
 
     const existing = backgroundRuntimes.get(target.id);
     if (existing) {
-      // 审批模式按会话保留；运行中的回合继续用启动时的模式快照
-      // 把当前全局模型选择同步到切回的会话；正在流式的那一轮不受影响，下一轮生效
-      const activeId = runtime.activeProviderId;
-      const activeModel = runtime.providersConfig.find((item) => item.id === activeId)?.model;
-      if (activeId) {
-        try {
-          if (activeModel) await existing.setModel(activeId, activeModel);
-          else existing.setActiveProvider(activeId);
-        } catch {
-          // provider 已被删除时保持原配置
-        }
-      }
+      /*
+       * 审批模式 / 模型都按会话各自保留，**不做跨会话同步**。
+       *
+       * 以前这里会「把当前全局模型选择同步到切回的会话」，结果是在 A 会话
+       * 换成 deepseek 之后，切回 B 会话（原本用的是 glm）也变成 deepseek ——
+       * 用户看到的就是「换个对话，另一个对话的模型也跟着变了」。
+       * 模型是会话级设置，存在 session_settings.providerId/model 里，
+       * 切回来就该是它自己那一份。
+       */
       demoteActiveRuntime();
       backgroundRuntimes.delete(target.id);
       runtime = existing;
@@ -1296,6 +1382,65 @@ export async function startServer(options: { port?: number; token?: string } = {
   if (runtime.current) await rememberActiveSession(runtime.current);
   await restoreSideRuntime(resolveSideSessionFile(initialState.sideLastSessionFile) ?? undefined);
 
+  /**
+   * 收集各模块的驻留量（诊断用）。
+   *
+   * 这些容器都按会话累积，长对话/多会话下最容易失控，但只看 heapUsed
+   * 分不清是谁在占。这里把已知的几个逐个报出来。
+   */
+  const collectMemorySections = (): Record<string, unknown> => {
+    const sections: Record<string, unknown> = {};
+    const add = (label: string, instance: AgentRuntime | null) => {
+      if (!instance) return;
+      try {
+        sections[label] = instance.getMemoryStats();
+      } catch {
+        sections[label] = { error: "stats failed" };
+      }
+    };
+    add("active", runtime);
+    for (const [id, instance] of backgroundRuntimes) add(`background:${id}`, instance);
+    if (sideRuntime) add("side", sideRuntime);
+    return sections;
+  };
+
+  /**
+   * 内存巡检：每 60 秒把内存与各模块驻留量写进 agent 日志。
+   *
+   * 为什么不用端点：端点需要 Bearer token（只有主进程持有），
+   * 用户没法在浏览器里直接打开看，排查时还得先找端口。
+   * 写进日志就变成「出事之后直接翻日志」，不用任何额外操作。
+   *
+   * 只在内存超过阈值时才写，避免正常运行时把日志刷满。
+   */
+  const MEMORY_WARN_RSS_MB = 1200;
+  let lastMemoryLogAt = 0;
+  const memoryWatchdog = setInterval(() => {
+    const mem = process.memoryUsage();
+    const rssMb = Math.round(mem.rss / 1024 / 1024);
+    if (rssMb < MEMORY_WARN_RSS_MB) return;
+    const now = Date.now();
+    // 最多每分钟一条，别把日志刷爆
+    if (now - lastMemoryLogAt < 60_000) return;
+    lastMemoryLogAt = now;
+    try {
+      agentLogger.log({
+        level: "info",
+        event: "memory",
+        rssMb,
+        heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+        heapTotalMb: Math.round(mem.heapTotal / 1024 / 1024),
+        externalMb: Math.round(mem.external / 1024 / 1024),
+        uptimeSec: Math.round(process.uptime()),
+        sseClients: clients.size,
+        sections: collectMemorySections(),
+      });
+    } catch {
+      /* 巡检失败不能影响服务 */
+    }
+  }, 60_000);
+  memoryWatchdog.unref?.();
+
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", `http://127.0.0.1:${request.socket.localPort}`);
     const pathname = url.pathname;
@@ -1320,11 +1465,29 @@ export async function startServer(options: { port?: number; token?: string } = {
     const authorized =
       isAuthorized(request.headers.authorization, authToken) || assetQueryToken === authToken;
     if (!authorized) {
+      if (pathname.startsWith('/mobile-control/')) {
+        response.setHeader('cache-control','no-store');
+        sendJson(response,401,{enabled:false,devices:[],error:'Unauthorized.'}); return;
+      }
       sendError(response, 401, "unauthorized", "Missing or invalid server token.");
       return;
     }
 
     try {
+      if (pathname.startsWith('/mobile-control/')) {
+        response.setHeader('cache-control','no-store');
+        const action=pathname.slice('/mobile-control/'.length);
+        if (!['status','enable','disable','issue','confirm','revoke'].includes(action) || request.method !== (action==='status'?'GET':'POST')) {
+          sendJson(response,405,{...control.state(),error:'Unsupported mobile control request.'}); return;
+        }
+        let fingerprint:unknown;
+        if(action==='confirm'||action==='revoke') {
+          try { fingerprint=(await readJsonBody<{fingerprint:unknown}>(request)).fingerprint; }
+          catch { sendJson(response,400,{...control.state(),error:'Invalid device request.'}); return; }
+        }
+        const result=await control.request(action,fingerprint);
+        sendJson(response,result.code,result.state); return;
+      }
       if (pathname === "/global/health" && request.method === "GET") {
         sendJson(response, 200, { healthy: true, version: APP_VERSION });
         return;
@@ -1378,12 +1541,29 @@ export async function startServer(options: { port?: number; token?: string } = {
         }
 
         // 重放完成后再加入广播集合，避免补发与实时事件交错重复
-        const client: SseClient = { response };
+        const client: SseClient = {
+          response,
+          queue: [],
+          queuedChars: 0,
+          draining: false,
+        };
         clients.add(client);
+        /*
+         * 内核缓冲腾空后继续投递积压的帧。
+         * 没有这个监听，draining 一旦置位就再也不会被清掉 ——
+         * 那个连接的实时事件从此全部堆在队列里，直到被上限丢掉。
+         */
+        response.on("drain", () => flushClientQueue(client));
+        response.on("close", () => {
+          client.queue.length = 0;
+          client.queuedChars = 0;
+          clients.delete(client);
+        });
         const heartbeat = setInterval(() => {
           try {
             // SSE 注释帧：前端解析器会忽略，但能让两端及时发现半开连接
-            response.write(": ping\n\n");
+            // 心跳也走队列：连接卡住时直接 write 会继续往内核缓冲里堆
+            enqueueFrame(client, ": ping\n\n");
           } catch {
             clearInterval(heartbeat);
             clients.delete(client);
@@ -1428,6 +1608,15 @@ export async function startServer(options: { port?: number; token?: string } = {
           agentProfile: runtime.currentAgentProfile,
           /** 当前生效的架构图 id：自定义架构（custom-*）优先，否则等于档位 */
           harnessArchitecture: runtime.currentHarnessArchitecture,
+          /*
+           * 会话自己的模型选择。
+           *
+           * 模型是**会话级**设置（落在 session_settings 里）。以前这里不返回，
+           * 前端切会话后只能沿用全局 settings.providerId —— 于是「A 会话换了模型，
+           * B 会话也跟着变」。前端拿到这两个字段后会把模型胶囊改回本会话自己的。
+           */
+          providerId: runtime.activeProviderId,
+          model: runtime.activeModelId,
           lastTurn: runtime.lastTurn,
           compactingSessionIds: collectCompactingSessionIds(),
           lastError: runtime.lastError,
@@ -1457,6 +1646,103 @@ export async function startServer(options: { port?: number; token?: string } = {
       }
 
       // 诊断摘要：日志目录 + 当前链路 id + span 汇总；范围可选 sessionId
+      /*
+       * 内存诊断：卡死/内存暴涨时能一眼看到「谁在占」。
+       *
+       * 之前排查「多任务卡死」全靠猜：磁盘上最大会话才 4.6MB，进程却占 3GB，
+       * 中间差了两个数量级，但没有任何入口能看到内存分布。这个端点补上。
+       *
+       * ?gc=1 会先强制一次 GC（后端带 --expose-gc 启动），
+       * 用来区分「真泄漏」和「只是没回收」—— 后者强制 GC 后会明显下降。
+       */
+      /*
+       * 运行时开启 inspector。
+       *
+       * 卡死现场最需要的是 CPU profile，但发布版启动时没带 --inspect。
+       * Node 提供 inspector.open()，可以在进程跑着的时候把调试端口打开，
+       * 之后用 Chrome DevTools Protocol 抓 profile / 堆快照。
+       *
+       * 只在显式请求时打开，且只监听 127.0.0.1。
+       */
+      if (pathname === "/diagnostics/inspector" && request.method === "POST") {
+        const port = Number(url.searchParams.get("port") ?? "9229");
+        void (async () => {
+          try {
+            const { open } = await import("node:inspector");
+            open(Math.max(1024, Math.min(65535, Math.floor(port))), "127.0.0.1", false);
+            sendJson(response, 200, { ok: true, port });
+          } catch (error) {
+            sendJson(response, 500, {
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        })();
+        return;
+      }
+
+      if (pathname === "/diagnostics/memory" && request.method === "GET") {
+        const wantGc = url.searchParams.get("gc") === "1";
+        const globalWithGc = globalThis as { gc?: () => void };
+        if (wantGc && typeof globalWithGc.gc === "function") {
+          globalWithGc.gc();
+        }
+        const mem = process.memoryUsage();
+        const runtimes: Array<Record<string, unknown>> = [];
+        const describe = (label: string, instance: AgentRuntime | null) => {
+          if (!instance) return;
+          const session = instance.current;
+          runtimes.push({
+            label,
+            sessionId: session?.id ?? null,
+            entries: session?.entries.length ?? 0,
+            messages: session?.messages.length ?? 0,
+            running: instance.isRunning,
+            compacting: instance.isCompacting,
+            queued: instance.queuedPrompts.length,
+          });
+        };
+        describe("active", runtime);
+        for (const [id, instance] of backgroundRuntimes) describe(`background:${id}`, instance);
+        if (sideRuntime) describe("side", sideRuntime);
+
+        /*
+         * 各模块自身的驻留量。
+         *
+         * 光看 heapUsed 只知道"涨了"，不知道"谁在占"。这里把几个已知会
+         * 无限增长的容器逐个报出来，一眼能看出是谁：
+         *  - promptTrajectory：按会话存请求快照（含 system 正文）
+         *  - trace / digest / snapshot：各种按会话缓存的旁路数据
+         */
+        const memorySections = collectMemorySections();
+
+        sendJson(response, 200, {
+          // RSS 是进程总占用；heapUsed 是 JS 堆实际用量（差距大 = 有原生/外部内存）
+          rssMb: Math.round(mem.rss / 1024 / 1024),
+          heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+          heapTotalMb: Math.round(mem.heapTotal / 1024 / 1024),
+          externalMb: Math.round(mem.external / 1024 / 1024),
+          arrayBuffersMb: Math.round(mem.arrayBuffers / 1024 / 1024),
+          gcRan: wantGc && typeof globalWithGc.gc === "function",
+          uptimeSec: Math.round(process.uptime()),
+          sseClients: clients.size,
+          replayEvents: replayBuffer.length,
+          replayChars,
+          runtimes,
+          /*
+           * 最近的 stderr 行。
+           *
+           * 父进程那条读管道的线程退出后，或 Windows 管道写满时，stderr 会写不进去
+           * （甚至反过来触发 EPIPE 自激环）。那时 sidecar.log 是空的，排查完全没线索。
+           * 这里把进程内环形缓冲暴露出来，保证「最后发生了什么」永远读得到。
+           */
+          recentStderr: recentStderr(40),
+          stderrBroken,
+          sections: memorySections,
+        });
+        return;
+      }
+
       if (pathname === "/diagnostics/summary" && request.method === "GET") {
         const target = resolveRuntime(url.searchParams.get("session") ?? undefined) ?? runtime;
         sendJson(response, 200, {
@@ -2088,6 +2374,7 @@ export async function startServer(options: { port?: number; token?: string } = {
             } finally {
               await store.close().catch(() => undefined);
             }
+            mobile?.observe(store, { type: "session_title", sessionId: store.id, title });
             broadcast({ type: "session_title", sessionId: store.id, title });
             sendJson(response, 200, { title });
           }
@@ -2372,6 +2659,14 @@ export async function startServer(options: { port?: number; token?: string } = {
           checkpointId?: string;
           /** 编辑重跑：保留截断点之前的检查点，前面每条消息仍可再编辑/回滚 */
           preserveCheckpoints?: boolean;
+          /**
+           * 原地截断：重试 / 编辑重跑用。
+           * 把同一个会话重写成截断后的内容，不派生新会话 —— 否则侧栏会多出一条副本，
+           * 旧回答还留在原来那条里，用户看到的是「点重试，多了一个对话，旧的没变」。
+           */
+          inPlace?: boolean;
+          /** 只删 AI 回答、保留本轮用户提问（重试用） */
+          keepLastUser?: boolean;
         }>(request);
         const checkpointId =
           typeof body.checkpointId === "string" ? body.checkpointId.trim() : "";
@@ -2387,28 +2682,45 @@ export async function startServer(options: { port?: number; token?: string } = {
           return;
         }
         const target = findRuntimeForSessionFile(filePath);
+        /*
+         * 这里**不报 409**。
+         *
+         * 重试 / 删除本轮本身就是「打断这一轮」的操作 —— 让用户自己先去点停止
+         * 再回来重试是多余的一步，而且多数时候是误报：hasPendingWork 把后台
+         * 压缩、预热这些跟截断毫无关系的东西也算进去了，界面明明已经停下，
+         * 照样弹「该会话还在生成」。
+         *
+         * 做法改成：真在跑就中止并等它收尾（最多 3s），然后照常截断。
+         * 反正后面整个 runtime 会被重建替换掉，旧回合不可能再把内容写回文件。
+         */
         if (target && hasPendingWork(target)) {
-          sendError(
-            response,
-            409,
-            "session_busy",
-            "该会话还在生成、排队或等待审批，停止后再恢复检查点。",
-          );
-          return;
+          target.abort();
+          const deadline = Date.now() + 3_000;
+          while (Date.now() < deadline && (target.isRunning || target.isCompacting)) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
         }
         try {
           const source = await SessionStore.load(filePath);
-          const checkpointExists = source.entries.some(
-            (entry) => entry.type === "checkpoint" && entry.id === checkpointId,
-          );
-          if (!checkpointExists) {
-            sendError(
-              response,
-              404,
-              "checkpoint_not_found",
-              "Checkpoint not found in this session.",
+          /*
+           * checkpointId 是**真实 id** 时才校验存在性。
+           * "last-turn" 是个指令（由 derive 自己定位最后一轮），它当然不是任何
+           * checkpoint 的 id —— 以前这里无条件校验，于是重试 / 删除本轮一律被
+           * 404 挡在门口，derive 里那套 last-turn 逻辑根本没机会执行。
+           */
+          if (checkpointId !== "last-turn") {
+            const checkpointExists = source.entries.some(
+              (entry) => entry.type === "checkpoint" && entry.id === checkpointId,
             );
-            return;
+            if (!checkpointExists) {
+              sendError(
+                response,
+                404,
+                "checkpoint_not_found",
+                "Checkpoint not found in this session.",
+              );
+              return;
+            }
           }
           // 派生逻辑抽到 session-derive.ts（/session/rewind 也复用）；restore 语义 = 仅回滚对话
           const derived = await deriveSessionAtCheckpoint({
@@ -2417,8 +2729,15 @@ export async function startServer(options: { port?: number; token?: string } = {
             checkpointId,
             sessionsDir,
             ...(body.preserveCheckpoints === true ? { preserveCheckpoints: true } : {}),
+            ...(body.inPlace === true ? { inPlace: true } : {}),
+            ...(body.keepLastUser === true ? { keepLastUser: true } : {}),
           });
 
+          /*
+           * 原地截断：文件被就地改写，还是同一个会话。
+           * 持有它的 runtime 必须重新读盘 —— 它的 entries 还停在截断前的样子，
+           * 继续用会把删掉的几轮又写回去。这里统一重建 runtime 再切回同一个文件。
+           */
           const next = createFreshRuntime();
           await next.switchSession(derived.filePath);
           demoteActiveRuntime();
@@ -3071,6 +3390,8 @@ export async function startServer(options: { port?: number; token?: string } = {
           images?: unknown;
           documents?: unknown;
           interrupt?: boolean;
+          /** 重新生成：末尾已是这条提问，不要重复写入，直接跑一轮 */
+          reuseLastUser?: boolean;
           /** 悬浮岛发送标记：true 时先把目标会话切到悬浮岛模型（未配置/失效则不动） */
           island?: unknown;
         }>(request);
@@ -3170,9 +3491,14 @@ export async function startServer(options: { port?: number; token?: string } = {
         // 悬浮岛模型：从悬浮岛发送时，先把该会话切到悬浮岛模型再受理
         // （对后续回合生效，正在生成的回合不受影响；模型已删/停用时保持当前模型，
         // 主窗口的手动切换仍可覆盖 —— setActiveProvider 会广播 model_switch 让选择器同步）
+        /*
+         * 重新生成：会话末尾已经是这条提问（重试时保留下来了），
+         * 不再重复写一条用户消息、也不打新检查点，直接跑一轮。
+         */
+        const reuseLastUser = body.reuseLastUser === true;
         if (body.island === true && islandProviderId) {
           try {
-            target.setActiveProvider(islandProviderId);
+            await target.setActiveProvider(islandProviderId);
           } catch {
             // 配置的悬浮岛模型不在列表里或已停用：保持会话当前模型
           }
@@ -3184,6 +3510,7 @@ export async function startServer(options: { port?: number; token?: string } = {
             parsedImages.images,
             parsedImages.documents,
             body.interrupt === true,
+            reuseLastUser,
           )
           .catch(() => undefined);
         sendJson(response, 202, { accepted: true });
@@ -5086,7 +5413,7 @@ export async function startServer(options: { port?: number; token?: string } = {
         }>(request);
         // 只传 provider = 切换当前激活的模型；传 modelId = 改该服务商的模型 id
         if (body.modelId) await runtime.setModel(body.provider, body.modelId);
-        else runtime.setActiveProvider(body.provider);
+        else await runtime.setActiveProvider(body.provider);
         if (body.reasoningEffort !== undefined) {
           await runtime.setReasoningEffort(body.provider, body.reasoningEffort ?? undefined);
         }
@@ -5108,7 +5435,7 @@ export async function startServer(options: { port?: number; token?: string } = {
         // 侧边聊天默认跟随当前（主会话）选择的模型
         if (body.providerId) {
           try {
-            side.setActiveProvider(body.providerId);
+            await side.setActiveProvider(body.providerId);
           } catch {
             // 指定的服务商不存在时退回默认，不影响会话创建
           }
@@ -5326,7 +5653,7 @@ export async function startServer(options: { port?: number; token?: string } = {
         }>(request);
         const side = ensureSideRuntime();
         if (body.modelId) await side.setModel(String(body.provider ?? ""), body.modelId);
-        else if (body.provider) side.setActiveProvider(body.provider);
+        else if (body.provider) await side.setActiveProvider(body.provider);
         if (body.reasoningEffort !== undefined) {
           await side.setReasoningEffort(String(body.provider ?? ""), body.reasoningEffort ?? undefined);
         }
@@ -5588,6 +5915,8 @@ export async function startServer(options: { port?: number; token?: string } = {
   const shutdown = async (_reason = "shutdown"): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
+    await control.shutdown();
+    mobile?.close();
     if (pluginWatchTimer) clearTimeout(pluginWatchTimer);
     pluginWatchTimer = null;
     for (const watcher of pluginWatchers.splice(0)) {
@@ -5654,29 +5983,128 @@ export async function startServer(options: { port?: number; token?: string } = {
   const onProcessSignal = (): void => {
     void shutdown("signal").finally(() => process.exit(0));
   };
+  /*
+   * stderr 可能已经断了 —— 父进程那条读管道的线程退出后，或 Windows 管道
+   * 缓冲写满时，写 stderr 会抛 EPIPE。
+   *
+   * 这时如果异常处理里再写 stderr，就会形成自激环：
+   *   console.error → EPIPE → uncaughtException → 处理器写 console.error
+   *   → EPIPE → ... 无限循环
+   *
+   * 现场实测（CPU profile）：consoleCall 23%、defaultPrepareStackTrace 20%、
+   * UVException 8%、getUnhandledErrorException 7%。主线程 100% 单核，
+   * 堆每秒涨 8MB，工具调用全部超时 —— 用户看到的就是「突然卡死」。
+   *
+   * 所以这里用一道闸：一旦写 stderr 失败就永久放弃 stderr，改走内部环形
+   * 缓冲（diagnostics 端点能读），绝不再让日志本身变成故障源。
+   */
+  let stderrBroken = false;
+  const stderrRing: string[] = [];
+  const STDERR_RING_MAX = 200;
+  const logLine = (line: string): void => {
+    // 环形缓冲永远先记（廉价，且 diagnostics 能读）
+    stderrRing.push(line);
+    if (stderrRing.length > STDERR_RING_MAX) stderrRing.shift();
+    if (stderrBroken) return;
+    try {
+      process.stderr.write(`${line}\n`);
+    } catch {
+      // EPIPE / EBADF：管道没了。从此不再尝试，避免自激。
+      stderrBroken = true;
+    }
+  };
+  /**
+   * 把环形缓冲里最近的行暴露给 /diagnostics/memory，
+   * 这样 stderr 断了也能看到最后发生了什么。
+   */
+  const recentStderr = (n = 40): string[] => stderrRing.slice(-n);
+
   // 回合里很多写盘是 fire-and-forget：一次失败不该把整个 agent server 带走。
   // 未处理拒绝只记日志继续服务；真正的同步崩溃先结算回合再退出，让桌面端看到干净退出。
+  /** 管道损坏判定（onRejection / onFatalException 共用） */
+  const isBrokenPipeLoose = (error: unknown): boolean => {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code ?? "";
+    if (code === "EPIPE" || code === "EBADF" || code === "ERR_STREAM_DESTROYED") return true;
+    const msg = error instanceof Error ? error.message : String(error ?? "");
+    return /\bEPIPE\b|broken pipe|stream destroyed|write after end/i.test(msg);
+  };
+
+  /** 同一条拒绝信息最多记几次：写盘失败会成百上千次重复同一条，记满就是刷屏 */
+  const rejectionSeen = new Map<string, number>();
   const onRejection = (reason: unknown): void => {
+    // 管道断了：这不是业务错误，标记降级后不再刷日志
+    if (isBrokenPipeLoose(reason)) {
+      stderrBroken = true;
+      return;
+    }
     const detail = reason instanceof Error ? (reason.stack ?? reason.message) : String(reason);
-    console.error(`[veyraworker] unhandled rejection: ${detail}`);
+    const key = detail.slice(0, 200);
+    const seen = (rejectionSeen.get(key) ?? 0) + 1;
+    rejectionSeen.set(key, seen);
+    // 前 3 次完整记，之后每 1000 次记一行汇总，避免日志本身拖垮事件循环
+    if (seen <= 3 || seen % 1000 === 0) {
+      logLine(
+        seen <= 3
+          ? `[veyraworker] unhandled rejection: ${detail}`
+          : `[veyraworker] unhandled rejection (repeated ${seen}x): ${key}`,
+      );
+    }
+    if (rejectionSeen.size > 200) {
+      const oldest = rejectionSeen.keys().next().value;
+      if (oldest !== undefined) rejectionSeen.delete(oldest);
+    }
+  };
+  /**
+   * 同步异常：先记一次真实堆栈，然后结算回合退出。
+   *
+   * 关键约束：**这个函数绝不能再抛异常**。它自己抛出去的异常会回到
+   * uncaughtException，再进来一次，和上面的 stderr 自激环叠加就是死循环。
+   * 所以整个函数体包在 try/catch 里，且只在第一次进入时做实际工作。
+   */
+  let fatalHandled = false;
+  /**
+   * 判断这个异常是不是「日志管道坏了」造成的。
+   *
+   * EPIPE / EBADF / ERR_STREAM_DESTROYED 都是「父进程不再读 stderr」的表现，
+   * 不是后端自己出问题。这种情况**不能退出**：后端活得好好的，正在跑的回合
+   * 也还有救，退出等于把用户正在做的工作扔掉。
+   *
+   * 以前一律 exit(1)，于是「父进程读线程一退出 → 后端跟着自杀」，
+   * 用户看到的是「跑到一半程序没了」。
+   */
+  const isBrokenPipe = (error: unknown): boolean => {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code ?? "";
+    if (code === "EPIPE" || code === "EBADF" || code === "ERR_STREAM_DESTROYED") return true;
+    const msg = error instanceof Error ? error.message : String(error ?? "");
+    return /\bEPIPE\b|broken pipe|stream destroyed|write after end/i.test(msg);
   };
   const onFatalException = (error: Error): void => {
-    /*
-     * 走到这里说明有同步异常没被任何地方接住。以前直接 exit(1)，等于把
-     * 整个后端连同正在进行的会话一起杀掉。现在先把真实堆栈和内存状态写进
-     * stderr 再退出：父进程那条读信道的线程已经做了 UTF-8 安全截断，
-     * 不会因为中文日志把自己搞崩，所以这些信息能完整留下来供回溯。
-     */
-    console.error(`[veyraworker] uncaught exception: ${error.stack ?? error.message}`);
+    if (fatalHandled) {
+      // 已经在收尾了：再来异常只丢弃，不能重入
+      return;
+    }
     try {
+      logLine(`[veyraworker] uncaught exception: ${error?.stack ?? String(error)}`);
       const mb = Math.round(process.memoryUsage().rss / 1024 / 1024);
-      console.error(
+      logLine(
         `[veyraworker] fatal context: uptime=${Math.round(process.uptime())}s rss=${mb}MB`,
       );
     } catch {
-      /* 取内存信息也可能失败，忽略 */
+      /* 记日志本身失败也只能放弃 —— 绝不能在这里再抛 */
     }
-    void shutdown("uncaught-exception").finally(() => process.exit(1));
+    /*
+     * 管道坏了就只降级、不退出：stderr 已经标记 broken，后续日志走内存环形
+     * 缓冲（diagnostics 可读）。后端继续服务，用户的回合不受影响。
+     */
+    if (isBrokenPipe(error)) {
+      stderrBroken = true;
+      logLine("[veyraworker] stderr pipe is gone; continuing without stderr logging");
+      return;
+    }
+    fatalHandled = true;
+    void shutdown("uncaught-exception")
+      .catch(() => undefined)
+      .finally(() => process.exit(1));
   };
   process.on("message", onProcessMessage);
   process.on("disconnect", onProcessSignal);
@@ -5685,6 +6113,8 @@ export async function startServer(options: { port?: number; token?: string } = {
   process.on("unhandledRejection", onRejection);
   process.on("uncaughtException", onFatalException);
   server.once("close", () => {
+    void control.shutdown();
+    mobile?.close();
     process.off("message", onProcessMessage);
     process.off("disconnect", onProcessSignal);
     process.off("SIGINT", onProcessSignal);
@@ -5700,9 +6130,43 @@ export async function startServer(options: { port?: number; token?: string } = {
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Server did not listen on a TCP port.");
+  function pollMobile(publisher: NonNullable<typeof mobile>) { void publisher.pollCommands(async cmd => {
+    if (shuttingDown) throw Error("Closing");
+    let target: AgentRuntime;
+    if (cmd.type === "create") {
+      // Do not activate, interrupt or change the foreground selection.
+      if (backgroundRuntimes.size >= 64) throw Error("Background session capacity reached");
+      target = createFreshRuntime();
+      const session = await target.newSession(workspace ?? process.cwd(), {approvalMode: "ask"});
+      if (shuttingDown || mobile !== publisher) { await target.closeSession(); throw Error("Closing"); }
+      backgroundRuntimes.set(session.id, target);
+      publisher.publishCreated(target.current!);
+    } else {
+      const matches = [runtime, ...backgroundRuntimes.values()].filter(r => {
+        const s = r.current;
+        return s && path.dirname(path.resolve(s.filePath)) === path.resolve(sessionsDir) &&
+          s.entries[0]?.type === "session" && !s.entries[0].agentKind && mobileSessionId(s.id) === cmd.sessionId;
+      });
+      if (matches.length !== 1) throw Error("Session not open or ambiguous");
+      target = matches[0];
+    }
+    const id = mobileSessionId(target.current!.id);
+    if (cmd.text !== undefined) {
+      if (hasPendingWork(target) || target.promptTooLarge(cmd.text, [], [])) throw Error("Prompt not accepted");
+      // Same acceptance boundary as /session/prompt; no plugin/shell dispatch.
+      void target.prompt(cmd.text).catch(() => undefined);
+    }
+    return id;
+  }); }
+  if (mobile && process.env.MEOW_MOBILE_CONTROL_ENABLED === '1') pollMobile(mobile);
+  void mobile?.backfill().catch(() => undefined);
   const url = `http://127.0.0.1:${address.port}`;
   process.stdout.write(`server listening on ${url}
 `);
+  if (isEntrypoint()) {
+    try { server.once("close", startStallMonitor(agentLogDir)); }
+    catch { /* Diagnostics are optional. */ }
+  }
   process.send?.({ type: "ready", url, version: APP_VERSION });
   return Object.assign(server, { shutdown });
 }

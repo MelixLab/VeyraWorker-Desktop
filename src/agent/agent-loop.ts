@@ -380,6 +380,17 @@ export async function runAgentLoop(host: AgentLoopHost): Promise<void> {
         /* 本轮已吐出的文本：断流时用它做「接着写」的续接锚点 */
         let roundPartialContent = "";
         try {
+          /*
+           * 每次发请求前都修一次配对。
+           *
+           * 外层每回合一修（319 行附近），但重连发生在内层循环里：一旦某次
+           * 中断把「assistant 带 tool_calls / tool 结果缺失」这种半截状态留在
+           * messages 里，重连就会带着非法历史再发一次，服务商直接 400：
+           *   "An assistant message with 'tool_calls' must be followed by tool
+           *    messages responding to each 'tool_call_id'"
+           * 这里补一道，保证**任何一次真正发出的请求**都是合法形状。
+           */
+          messages = repairToolPairs(messages);
           result = await host.stream({
             provider: requestProvider,
             messages,
@@ -584,10 +595,15 @@ export async function runAgentLoop(host: AgentLoopHost): Promise<void> {
           await host.persistMetrics({ startedAt: turnStartedAt, firstDeltaAt, lastSpeed });
           return;
         }
-        await host.pushUserMessage(
-          messages,
-          stop.reason || "Continue: the stop hook blocked the turn from ending.",
-        );
+        // Stop hook 的继跑理由是宿主指令，不是真实用户输入：优先按隐藏 context note
+        // 落盘，保证续跑历史完整但不在聊天时间线里显示成用户气泡（重启回放同理）。
+        // 老宿主没有这个 hook 时退回 pushUserMessage，行为不变。
+        const note = stop.reason || "Continue: the stop hook blocked the turn from ending.";
+        if (host.pushContextNote) {
+          await host.pushContextNote(messages, `[plan] ${note}`);
+        } else {
+          await host.pushUserMessage(messages, note);
+        }
         continue;
       }
       turnStopBlocks = 0;
@@ -631,6 +647,34 @@ export async function runAgentLoop(host: AgentLoopHost): Promise<void> {
       );
       if (verdict.reminder) budgetNotes.set(call.id, verdict.reminder);
     }
+    /**
+     * 工具执行完必须保证「每个 tool_call 都有对应 tool 消息」。
+     *
+     * 之前有一个缺口：某个工具抛异常（截图里就是「工具 2 次，其中 1 次失败」），
+     * 异常直接冒泡出本函数，但 assistant 消息已经带着 tool_calls 写进 messages 了，
+     * 剩下的调用永远没有结果 —— 下一次请求就被服务商以
+     *   "An assistant message with 'tool_calls' must be followed by tool messages
+     *    responding to each 'tool_call_id'" 整个拒掉，回合直接爆炸。
+     *
+     * 这里在收尾统一补：凡是还没有结果的调用，一律补一条「未执行」的 tool 消息，
+     * 让历史永远是可发送的合法形状。补完再让异常继续往上抛（该报错还是要报）。
+     */
+    const backfillMissingToolResults = async (): Promise<void> => {
+      for (const call of toolCalls) {
+        const hasResult = messages.some(
+          (message) => message.role === "tool" && message.tool_call_id === call.id,
+        );
+        if (hasResult) continue;
+        await host
+          .pushToolMessage(messages, {
+            role: "tool",
+            content: "Tool call did not finish: the turn ended before this call returned.",
+            tool_call_id: call.id,
+            name: call.function.name,
+          })
+          .catch(() => undefined);
+      }
+    };
     /** 附上交替循环提醒（同一签名在窗口里反复出现时由 budget 生成）。 */
     const withBudgetNote = (call: ToolCall, message: ToolResultMessage): ToolResultMessage => {
       const note = budgetNotes.get(call.id);
@@ -695,60 +739,74 @@ export async function runAgentLoop(host: AgentLoopHost): Promise<void> {
     const taskCalls = executableCalls.filter((call) => call.function.name === "task");
     const otherCalls = executableCalls.filter((call) => call.function.name !== "task");
 
-    if (taskCalls.length) {
-      // update_plan 先落盘：同一批里省略 prompt 的 task 会自动读取最新计划。
-      // 其余工具不阻塞 task 启动，避免“更新计划 + 3 个 task”退化成串行。
-      for (const call of otherCalls.filter((item) => item.function.name === "update_plan")) {
-        if (host.aborted()) {
-          await host.pushToolMessage(messages, abortedMessage(call));
-          continue;
-        }
-        await runTool(call);
-      }
-      const remainingCalls = otherCalls.filter(
-        (item) => item.function.name !== "update_plan",
-      );
-      const taskPromises = taskCalls.map((call) =>
-        host.aborted() ? Promise.resolve(abortedMessage(call)) : runTask(call),
-      );
-      if (remainingCalls.length) {
-        if (remainingCalls.every((call) => parallelSafe(call))) {
-          const results = await Promise.all(remainingCalls.map((call) => runReadOnly(call)));
-          for (const result of results) {
-            await host.pushToolMessage(messages, result);
+    try {
+      if (taskCalls.length) {
+        // update_plan 先落盘：同一批里省略 prompt 的 task 会自动读取最新计划。
+        // 其余工具不阻塞 task 启动，避免“更新计划 + 3 个 task”退化成串行。
+        for (const call of otherCalls.filter((item) => item.function.name === "update_plan")) {
+          if (host.aborted()) {
+            await host.pushToolMessage(messages, abortedMessage(call));
+            continue;
           }
-        } else {
-          for (const call of remainingCalls) {
-            // 混合批里提前执行过的只读调用直接取结果，其余照常串行
-            if (host.earlyRun(call.id)) {
-              await host.pushToolMessage(messages, await runReadOnly(call));
-              continue;
+          await runTool(call);
+        }
+        const remainingCalls = otherCalls.filter(
+          (item) => item.function.name !== "update_plan",
+        );
+        const taskPromises = taskCalls.map((call) =>
+          host.aborted() ? Promise.resolve(abortedMessage(call)) : runTask(call),
+        );
+        if (remainingCalls.length) {
+          if (remainingCalls.every((call) => parallelSafe(call))) {
+            const results = await Promise.all(remainingCalls.map((call) => runReadOnly(call)));
+            for (const result of results) {
+              await host.pushToolMessage(messages, result);
             }
-            if (host.aborted()) {
-              await host.pushToolMessage(messages, abortedMessage(call));
-              continue;
+          } else {
+            for (const call of remainingCalls) {
+              // 混合批里提前执行过的只读调用直接取结果，其余照常串行
+              if (host.earlyRun(call.id)) {
+                await host.pushToolMessage(messages, await runReadOnly(call));
+                continue;
+              }
+              if (host.aborted()) {
+                await host.pushToolMessage(messages, abortedMessage(call));
+                continue;
+              }
+              await runTool(call);
             }
-            await runTool(call);
           }
         }
-      }
-      for (const promise of taskPromises) {
-        await host.pushToolMessage(messages, await promise);
-      }
-    } else if (executableCalls.every((call) => parallelSafe(call))) {
-      const results = await Promise.all(executableCalls.map((call) => runReadOnly(call)));
-      for (const result of results) {
-        await host.pushToolMessage(messages, result);
-      }
-    } else {
-      for (const call of executableCalls) {
-        if (host.aborted()) {
-          // 用户已停止：不再执行剩余写操作，但补上 tool 结果保证历史配对完整
-          await host.pushToolMessage(messages, abortedMessage(call));
-          continue;
+        for (const promise of taskPromises) {
+          await host.pushToolMessage(messages, await promise);
         }
-        await runTool(call);
+      } else if (executableCalls.every((call) => parallelSafe(call))) {
+        const results = await Promise.all(executableCalls.map((call) => runReadOnly(call)));
+        for (const result of results) {
+          await host.pushToolMessage(messages, result);
+        }
+      } else {
+        for (const call of executableCalls) {
+          if (host.aborted()) {
+            // 用户已停止：不再执行剩余写操作，但补上 tool 结果保证历史配对完整
+            await host.pushToolMessage(messages, abortedMessage(call));
+            continue;
+          }
+          await runTool(call);
+        }
       }
+    } catch (toolError) {
+      /*
+       * 工具抛异常：先把还没结果的调用补齐，再让错误继续往上冒。
+       *
+       * 不补的话，assistant 消息里已经写了 tool_calls，而对应的 tool 消息
+       * 永远缺席 —— 下一次请求会被服务商整体拒绝：
+       *   "An assistant message with 'tool_calls' must be followed by tool
+       *    messages responding to each 'tool_call_id'"
+       * 用户看到的就是「AI 写着写着突然爆炸」，且这个会话此后再也发不出消息。
+       */
+      await backfillMissingToolResults();
+      throw toolError;
     }
 
     // 宿主要求终止循环（治理 run 已完成等）：按回合收尾处理。

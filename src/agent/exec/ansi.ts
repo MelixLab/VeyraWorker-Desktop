@@ -27,6 +27,19 @@ export function createAnsiStripper(): AnsiStripper {
 
   return {
     push(chunk: Buffer): Buffer {
+      /*
+       * 关键：先扫一遍确认「这块里根本没有 ESC」就直接原样返回。
+       *
+       * 绝大多数命令输出**完全不含控制序列**，而下面的状态机构造是
+       * 逐字节 push 进 JS 数组再 Buffer.from 回来 —— 对 50MB 输出就是
+       * 5000 万次数组 push，实测 1.5 秒纯同步 CPU，事件循环直接停摆
+       * （这是「一跑终端命令就卡死」链路里除大字符串拼接之外的另一半）。
+       *
+       * 先 indexOf 一次（原生实现，几十纳秒）就能跳过整块，
+       * 只有真的含 ESC 的块才走慢路径。
+       */
+      if (chunk.indexOf(ESC) === -1 && state === "ground") return chunk;
+
       const out: number[] = [];
       for (const byte of chunk) {
         switch (state) {

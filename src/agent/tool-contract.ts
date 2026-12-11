@@ -81,6 +81,8 @@ export const BUILTIN_TOOL_CONTRACTS: Record<string, ToolContract> = {
   session_search: READ_ONLY,
   web_search: { ...READ_ONLY_NETWORK, args: { required: ["query"], nonEmpty: ["query"] } },
   web_fetch: { ...READ_ONLY_NETWORK, args: { required: ["url"], nonEmpty: ["url"] } },
+  // 生图按张计费：不可并行、不可只读，走用户可见的工具行 + 粉色进度框
+  generate_image: { ...MUTATING_SYSTEM, args: { required: ["prompt"], nonEmpty: ["prompt"] } },
   // run_code 不是只读：vm 里的 meow 桥可以 write/edit/multiEdit/run。
   // 历史上它在只读并行集合里，两个 run_code 同批执行会交错写文件；契约收紧为串行。
   run_code: { ...MUTATING_WORKSPACE, args: { required: ["code"], nonEmpty: ["code"] } },

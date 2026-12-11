@@ -1,0 +1,19 @@
+// The mobile entry and config are owned by the shared React workspace.
+def repo = projectDir.parentFile
+def bundle = layout.buildDirectory.dir('webbundle')
+def web = tasks.register('buildWebBundle', Exec) {
+    workingDir repo
+    inputs.files(fileTree(new File(repo,'desktop')) { exclude 'node_modules/**' },new File(repo,'vite.mobile.config.ts'),new File(repo,'mobile-web.html'),new File(repo,'pnpm-lock.yaml'),new File(repo,'package.json'))
+    outputs.dir bundle
+    commandLine 'node','node_modules/vite/bin/vite.js','build','--config','vite.mobile.config.ts','--outDir',bundle.get().asFile.absolutePath,'--emptyOutDir'
+    doLast {
+        def root=bundle.get().asFile
+        def index=new File(root,'index.html')
+        if(!index.exists()) throw new GradleException('Missing mobile index.html')
+        copy { from new File(projectDir,'web/host.js'); into root }
+        index.setText(index.getText('UTF-8').replace('<head>', '<head><script src="/host.js"></script>'), 'UTF-8')
+        if(!index.getText('UTF-8').contains('<script src="/host.js">')) throw new GradleException('Missing host bootstrap')
+    }
+    inputs.file 'web/host.js'
+}
+preBuild.dependsOn web

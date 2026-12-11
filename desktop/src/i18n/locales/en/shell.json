@@ -275,7 +275,7 @@
     "actKeys": "Send keys {{keys}}",
     "actType": "Type “{{text}}”",
     "actGeneric": "Run {{tool}}",
-    "desktopHint": "The agent will click, type or read controls inside this window. It will not steal your mouse focus, but real actions happen on screen.",
+    "desktopHint": "No focus steal, but real actions happen on screen.",
     "sandboxEscape": "The command was blocked by the sandbox and needs to run outside it: {{detail}}",
     "stale": "The target files changed during review. The preview was regenerated — please confirm again.",
     "feedbackPlaceholder": "Tell the agent why not (optional)",

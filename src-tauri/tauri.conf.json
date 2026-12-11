@@ -4,9 +4,10 @@
   "version": "2.0.1",
   "identifier": "dev.veyra.worker",
   "build": {
-    "beforeDevCommand": "pnpm build:agent && pnpm dev",
-    "beforeBuildCommand": "pnpm build:ui && pnpm build:agent",
-    "frontendDist": "../dist-ui"
+    "beforeDevCommand": "pnpm build:agent && pnpm prepare:deps && pnpm dev",
+    "beforeBuildCommand": "pnpm build:ui && pnpm build:agent && pnpm prepare:deps",
+    "frontendDist": "../dist-ui",
+    "devUrl": "http://127.0.0.1:1420"
   },
   "app": {
     "withGlobalTauri": true,
@@ -14,10 +15,10 @@
       {
         "label": "main",
         "title": "VeyraWorker",
-        "width": 1360,
-        "height": 860,
-        "minWidth": 960,
-        "minHeight": 620,
+        "width": 1200,
+        "height": 780,
+        "minWidth": 900,
+        "minHeight": 600,
         "decorations": false,
         "center": true,
         "resizable": true,
@@ -42,7 +43,20 @@
     ],
     "resources": {
       "../dist": "dist",
-      "../host": "host",
+      "../host/account.mjs": "host/account.mjs",
+      "../host/auth.mjs": "host/auth.mjs",
+      "../host/bridge.mjs": "host/bridge.mjs",
+      "../host/cloud-link.mjs": "host/cloud-link.mjs",
+      "../host/cloud-providers.mjs": "host/cloud-providers.mjs",
+      "../host/deepseek.mjs": "host/deepseek.mjs",
+      "../host/lingxi-endpoints.mjs": "host/lingxi-endpoints.mjs",
+      "../host/retry.mjs": "host/retry.mjs",
+      "../host/routes.mjs": "host/routes.mjs",
+      "../host/cloud-runtime.mjs": "host/cloud-config.mjs",
+      "../mobile-relay/embedded.mjs": "mobile-relay/embedded.mjs",
+      "../mobile-relay/server.mjs": "mobile-relay/server.mjs",
+      "../mobile-relay/lan-core.mjs": "mobile-relay/lan-core.mjs",
+      "../mobile-relay/lan-profile.ps1": "mobile-relay/lan-profile.ps1",
       "../resources": "resources",
       "../node.exe": "node.exe",
       "../release-deps": "node_modules"

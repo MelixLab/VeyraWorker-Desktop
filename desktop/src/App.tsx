@@ -157,6 +157,7 @@ import {
   type UsageSample,
 } from "./usage-meter";
 import { reconcileProviderEcho } from "./provider-save";
+import { sanitizeProviders } from "./provider-sanitize";
 import { partitionArchivedTargets } from "./archive-paths";
 import i18n from "./i18n";
 import { useTranslation } from "react-i18next";
@@ -186,6 +187,64 @@ const DEFAULT_PROVIDER: ProviderSettings = {
   baseUrl: "https://api.deepseek.com/v1",
   model: "deepseek-chat",
 };
+
+/**
+ * 从 generate_image 的工具入参里读画幅比例。
+ *
+ * 模型给的是 `aspect: "16:9"` 这种；旧记录 / 别的客户端可能写 `size: "1536x864"`。
+ * 两种都认，认不出就返回 undefined（进度框退回 1:1）。
+ */
+function readImageAspect(input: unknown): string | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const record = input as Record<string, unknown>;
+
+  const raw = record.aspect ?? record.aspectRatio ?? record.aspect_ratio;
+  if (typeof raw === "string") {
+    const match = /^(\d{1,2})\s*[:：]\s*(\d{1,2})$/.exec(raw.trim());
+    if (match) return `${Number(match[1])}:${Number(match[2])}`;
+  }
+
+  // size: "1536x864" → 化简成最接近的常用比例，进度框没必要精确到像素
+  const size = record.size;
+  if (typeof size === "string") {
+    const match = /^(\d{2,5})\s*[x×]\s*(\d{2,5})$/i.exec(size.trim());
+    if (match) {
+      const w = Number(match[1]);
+      const h = Number(match[2]);
+      if (w > 0 && h > 0) {
+        const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+        const d = gcd(w, h);
+        const rw = w / d;
+        const rh = h / d;
+        // 比例太怪（比如 127:83）就按接近的常见档位取
+        if (rw <= 32 && rh <= 32) return `${rw}:${rh}`;
+        const common: Array<[string, number]> = [
+          ["1:1", 1],
+          ["16:9", 16 / 9],
+          ["9:16", 9 / 16],
+          ["4:3", 4 / 3],
+          ["3:4", 3 / 4],
+          ["3:2", 3 / 2],
+          ["2:3", 2 / 3],
+          ["21:9", 21 / 9],
+        ];
+        const target = w / h;
+        let best = common[0];
+        let bestDiff = Infinity;
+        for (const item of common) {
+          const diff = Math.abs(item[1] - target);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            best = item;
+          }
+        }
+        return best[0];
+      }
+    }
+  }
+
+  return undefined;
+}
 
 let timelineCounter = 0;
 function nextKey(prefix: string): string {
@@ -621,6 +680,10 @@ export default function App() {
   const runningSessionIdsRef = useRef<Set<string>>(new Set());
   /** 回滚预览对话框（dryRun 产出的 plan；确认后重新预览并执行） */
   const [rewindDialog, setRewindDialog] = useState<{ plan: RewindPlan; busy: boolean } | null>(null);
+  /** 同一条对话的重试版本链：旧会话保留为版本 1，每次重试派生一个新会话 */
+  const [versionChain, setVersionChain] = useState<Array<{ id: string; filePath: string; label: number }>>([]);
+  /** 版本链里「当前查看的是第几版」的游标；派生展示值见下面的 versionIndex */
+  const [versionCursor, setVersionCursor] = useState(0);
   const rewindDialogRef = useRef<{ plan: RewindPlan; busy: boolean } | null>(null);
   rewindDialogRef.current = rewindDialog;
   /** 最近一次刚完成的回滚：只在本次提示一次，不随会话加载重新出现 */
@@ -1382,7 +1445,12 @@ export default function App() {
   }, [ready, splashDone]);
 
   // ---- 派生：当前生效的模型（按 providerId 解析，而不是死用 providers[0]）----
-  const providers = useMemo(() => settings?.providers ?? [], [settings]);
+  // 清洗一道：设置来自磁盘 JSON，历史记录可能缺 model/baseUrl；
+  // 直接流到模型图标那条链路会 model.trim() 抛错（整个界面白屏）。
+  const providers = useMemo(
+    () => sanitizeProviders(settings?.providers ?? []),
+    [settings],
+  );
   /** 当前生效的工作区：优先跟随会话 cwd，没有会话时用设置里的工作区 */
   const activeWorkspace = session?.cwd ?? settings?.workspace;
   /** 插件槽位拿到的明暗：system 跟系统偏好，其余直接用用户选择 */
@@ -1453,12 +1521,29 @@ export default function App() {
       cancelled = true;
     };
   }, [activeWorkspace, session?.id, gitRevision]);
+  /**
+   * 当前会话自己记录的模型 id（只影响界面显示，不回写全局 settings）。
+   * null = 跟随全局选择。
+   */
+  const [sessionProviderId, setSessionProviderId] = useState<string | null>(null);
+  /** 上一次把「会话模型」同步进界面的会话 id：同一个会话内不再重复覆盖用户选择 */
+  const sessionProviderSyncedRef = useRef<string | null>(null);
+
+  /*
+   * 界面显示的模型：会话自己记录的那个优先，否则用全局选择。
+   *
+   * 这两个值必须分开：settings.providerId 是用户手动选的全局偏好，
+   * sessionProviderId 是"这个会话当初用的模型"。混成一个的话，切到历史会话
+   * 就会把旧模型写回全局偏好，用户看到的就是「我选的模型自己变了」。
+   */
+  const displayProviderId = sessionProviderId ?? settings?.providerId ?? "";
+
   const activeProvider = useMemo(() => {
     // 停用的模型不在选择器里，也不能继续当激活模型（旧设置可能残留这种状态）
-    const configured = providers.find((item) => item.id === settings?.providerId);
+    const configured = providers.find((item) => item.id === displayProviderId);
     if (configured && configured.enabled !== false) return configured;
     return providers.find((item) => item.enabled !== false) ?? providers[0];
-  }, [providers, settings?.providerId]);
+  }, [providers, displayProviderId]);
   const activeProviderId = activeProvider?.id ?? "";
 
   /**
@@ -1468,6 +1553,15 @@ export default function App() {
    * 后者会让数字看起来像"总积分"，回合结束后也不清零。
    * 只在本轮真正跑着的时候显示（turnStartedAt 为 null 就不显示）。
    */
+  /*
+   * 本轮生图花掉的积分。
+   *
+   * 生图是**按张计费**（每张 100），完全不产生 token，所以 predictCredits 那套
+   * token 折算一个数都算不出来 —— 必须单独累加，再加进「已用」。
+   * 用 state 而不是 ref：它要让 liveCredits 重算。
+   */
+  const [imageCredits, setImageCredits] = useState(0);
+
   const liveCredits = useMemo<number | null>(() => {
     if (turnStartedAt == null) return null;
     const active = providers.find((item) => item.id === activeProviderId) as
@@ -1488,8 +1582,10 @@ export default function App() {
       cached,
       multiplier,
     });
-    return credits > 0 ? credits : null;
-  }, [providers, activeProviderId, turnMetrics, turnStartedAt]);
+    // 生图那部分按张计，和 token 口径相加
+    const total = credits + imageCredits;
+    return total > 0 ? total : null;
+  }, [providers, activeProviderId, turnMetrics, turnStartedAt, imageCredits]);
   /** 子 Agent 页签只属于发起它的父会话；其他父会话的页签保留但隐藏。 */
   const visibleSideTabs = useMemo(
     () =>
@@ -1647,6 +1743,8 @@ export default function App() {
     turnFirstTokenAtRef.current = null;
     roundFirstTokenAtRef.current = null;
     setTurnMetrics(null);
+    // 生图积分是「本轮」的量，切会话/新回合必须清掉，否则会一直累加上去
+    setImageCredits(0);
   }, []);
 
   /** 切会话/重载：丢掉旧会话的样本，统计以会话文件里的汇总为基座。 */
@@ -1711,6 +1809,13 @@ export default function App() {
         agentProfile?: AgentProfileId;
         /** 当前生效的架构图 id：自定义架构（custom-*）优先，否则等于档位 */
         harnessArchitecture?: string;
+        /**
+         * 会话自己的模型选择。模型是会话级设置：A 会话用混元、B 会话用 Kimi，
+         * 切回来要各是各的。拿到后要把全局 settings.providerId 对齐到它，
+         * 否则模型胶囊还挂着上一个会话的模型。
+         */
+        providerId?: string;
+        model?: string;
         lastTurn?: {
           status: "completed" | "aborted" | "error" | "interrupted";
           error?: string;
@@ -1764,6 +1869,40 @@ export default function App() {
       chatModeRef.current = current.mode ?? "default";
       setChatMode(current.mode ?? "default");
       setAgentProfile(current.agentProfile ?? "standard");
+      /*
+       * 模型胶囊按**会话自己**的选择刷新 —— 但只写"界面显示"，绝不回写全局设置。
+       *
+       * 模型是会话级设置（后端存在 session_settings.providerId 里）。切会话时
+       * 界面应该显示这个会话当初用的模型，这没错。
+       *
+       * 问题是以前这里直接 setSettings({ providerId: 会话里那个 })，等于把
+       * **历史会话里的旧选择**写进了全局偏好：切到一个几天前用 deepseek 建的
+       * 会话，全局模型就变成 deepseek —— 用户看到的就是「我选的模型自己变了」。
+       * 而且这个值还会被下一次 saveProviderPrefs 落盘，越滚越歪。
+       *
+       * 现在的分工：
+       *  - settings.providerId：用户**手动**选的，只有点选择器才改；
+       *  - sessionProviderId：当前会话自己记录的那个，只影响界面显示。
+       * 模型胶囊显示 sessionProviderId 优先，没有就退回 settings.providerId。
+       */
+      /*
+       * 只在**真的换了会话**时同步一次。
+       *
+       * loadCurrentSession 会被很多地方反复调用（刷新上下文用量、发完消息、
+       * 侧栏刷新…）。原来每次都用会话里存的 providerId 覆盖 sessionProviderId ——
+       * 用户刚点的新模型如果还没落到会话文件里，下一次刷新就把界面切回去了，
+       * 表现就是「有些模型切过去自己弹回来」。
+       *
+       * 用会话 id 做闸门：同一个会话内只同步一次，之后一律以用户的即时选择为准。
+       */
+      if (sessionProviderSyncedRef.current !== current.id) {
+        sessionProviderSyncedRef.current = current.id;
+        setSessionProviderId(
+          current.providerId && current.providerId !== settings?.providerId
+            ? (current.providerId as string)
+            : null,
+        );
+      }
       // 聊天框的架构胶囊：自定义架构优先，否则跟随档位
       setSessionArchitecture(
         current.harnessArchitecture || current.agentProfile || "standard",
@@ -3115,6 +3254,39 @@ export default function App() {
               truncated: event.truncated,
               ...(event.spilled ? { spilled: event.spilled } : {}),
               ...(images.length ? { images } : {}),
+              /*
+               * 只是"这一轮结束了"，不等于"图生成好了"：
+               * 失败时把进度撑到 100 会让人以为已经出图（实际什么都没有）。
+               * 成功才给 100，失败就停在当前值 —— 框会随 images 为空一直留着，
+               * 配合 state="failed" 把光晕压暗成"没在转"的样子。
+               */
+              ...(item.tool === "generate_image" && images.length
+                ? { imageProgress: 100 }
+                : {}),
+            };
+          }
+          /*
+           * 工具自带的花费（目前只有 generate_image，按张 100 积分）。
+           *
+           * 这段必须放在**同一个** case 里：之前我另加了一个
+           * `case "tool_output": {...}`，switch 命中第一个就 break，
+           * 第二个分支永远进不去 —— 积分累加成了死代码，
+           * 而原来那个正确的 reducer 也被挡住了一半。
+           */
+          const spent = typeof event.credits === "number" ? event.credits : 0;
+          if (spent > 0) setImageCredits((prev) => prev + spent);
+          break;
+        }
+        case "image_gen_progress": {
+          const index = next.findIndex((item) => item.kind === "tool" && item.callId === event.callId) as number;
+          if (index >= 0) {
+            const item = next[index] as TimelineTool;
+            next[index] = {
+              ...item,
+              imageProgress: typeof event.percent === "number" ? event.percent : 0,
+              imageModel: typeof event.model === "string" ? event.model : undefined,
+              // 画幅比例：进度框按它画，横图竖图一眼能看出来
+              imageAspect: readImageAspect(item.input),
             };
           }
           break;
@@ -3198,6 +3370,8 @@ export default function App() {
       // 新回合：只重置回合计时；会话累计 token / 缓存命中率保留
       turnStartAtRef.current = performance.now();
       turnWallStartAtRef.current = Date.now();
+      // 生图积分同样是「本轮」的量：上一轮生图花的钱不该算进这一轮
+      setImageCredits(0);
       setTurnStartedAt(Date.now());
       turnFirstTokenAtRef.current = null;
       roundFirstTokenAtRef.current = null;
@@ -3643,6 +3817,29 @@ export default function App() {
 
     void boot();
     const unsubscribe = window.veyra.onEvent(handleEvent);
+    /*
+     * 后端被自愈重启（崩溃或卡死）后必须重新同步会话。
+     *
+     * 新起的后端进程内存里没有任何会话上下文：它不知道当前是哪个会话、
+     * 这一轮跑到哪了。如果前端不重新拉一次，界面就停在「上次生成被中断」，
+     * 用户接着发消息也接不上上下文 —— 这就是「后端重启后无法恢复对话」。
+     *
+     * 这里做三件事：重新加载当前会话（拿到服务端真实状态）、刷新上下文用量、
+     * 刷新会话列表，然后给用户一句明确提示（而不是让他对着卡住的界面猜）。
+     */
+    const unsubscribeBackendRestarted = window.veyra.onBackendRestarted?.(() => {
+      if (disposed) return;
+      pushError("后端已自动重启（上次异常退出或卡死），正在恢复当前对话…");
+      void (async () => {
+        try {
+          await loadCurrentSession();
+          void refreshContextUsage();
+          void reloadSessions();
+        } catch {
+          /* 恢复失败也不该把界面卡死，下一次操作还会再试 */
+        }
+      })();
+    });
     // 悬浮岛发出的 prompt：服务端事件不携带用户消息文本，当前会话命中时在这里补气泡。
     // 排队场景（回合进行中）气泡会先于执行出现——悬浮岛侧已有同款展示，可接受。
     const unsubscribeIslandPrompt = window.veyra.onIslandPromptSent(({ sessionId, text }) => {
@@ -3682,6 +3879,7 @@ export default function App() {
       pendingDeltaEvents.current = [];
       pendingDeltaSession.current = null;
       unsubscribe();
+      unsubscribeBackendRestarted?.();
       unsubscribeIslandPrompt();
       unsubscribeReplyFailed();
       unsubscribeSettings();
@@ -3693,6 +3891,160 @@ export default function App() {
     refreshContextUsage,
     reloadSessions,
     sideTabs.hydrate,
+    pushError,
+  ]);
+
+  /**
+   * 重试本轮：清掉这轮的回答，用同一个提问重新生成一遍。
+   *
+   * 做法是**原地截断**到本轮开始时打的检查点 —— 那个检查点打在这轮提问和
+   * turn_start 之前，所以截断后这轮的问答整段消失，会话还是同一个（id、标题、
+   * 侧栏位置都不变），紧接着用同一段 prompt 重新发起。
+   *
+   * 以前是「派生一个新会话、旧回答留在原来那条当版本 1」：侧栏里凭空多出一个
+   * 对话，旧的那条还原封不动，用户看到的是「点了重试，旧的没变，还多了个新的」。
+   * 重试就是重试，不是开分支 —— 想保留旧回答请用「创建新分支」。
+   * 不回滚任何文件。
+   */
+  const retryGeneration = useCallback(async () => {
+    if (!session || sessionSwitching || worktreeBusy) return;
+    const lastUser = [...timeline]
+      .reverse()
+      .find((item) => item.kind === "message" && item.role === "user");
+    if (!lastUser || lastUser.kind !== "message") {
+      pushError("当前对话没有可重试的提问");
+      return;
+    }
+    const prompt = typeof lastUser.content === "string" ? lastUser.content : "";
+    if (!prompt.trim()) {
+      pushError("当前提问为空，无法重试");
+      return;
+    }
+    if (streaming) {
+      await api("/session/abort", {
+        method: "POST",
+        body: JSON.stringify({ sessionId: session.id }),
+      }).catch(() => undefined);
+    }
+
+    /*
+     * checkpointId 传 "last-turn"：**由后端自己定位最后一轮**。
+     *
+     * 前端只能看到渲染出来的时间线，它算出来的「最后一条用户消息」和后端落盘的
+     * 条目顺序不保证一致（中间会插 title / session_settings / usage），而且
+     * writeTurnCheckpoint 有 2 秒去重 —— 两轮间隔太短时第二轮根本不建新检查点，
+     * 复用上一轮那个。前端据此传过来的 id 就会指向上一轮，一截把两轮全删了。
+     * 落盘顺序只有后端清楚，这个判断必须放在后端。
+     *
+     * inPlace + keepLastUser：就地截断到本轮起点，但把**用户那条提问**原样留在
+     * 末尾 —— 只把 AI 的回答抹掉。会话 id / filePath / 标题都不变。
+     */
+    const restored = await api<{ id?: string; filePath?: string }>(
+      "/session/checkpoints/restore",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          checkpointId: "last-turn",
+          preserveCheckpoints: true,
+          inPlace: true,
+          keepLastUser: true,
+        }),
+      },
+    ).catch((err) => {
+      pushError(err instanceof Error ? err.message : String(err));
+      return null;
+    });
+    if (!restored?.id) return;
+    const sessionId = restored.id;
+    mainSessionIdRef.current = sessionId;
+
+    // 截断后本地时间线还停在旧内容上：清空重拉，用户立刻看到「这轮没了」
+    setTimeline([]);
+    setPlan(null);
+    setContextWarningDismissed(false);
+    await loadCurrentSession();
+
+    /*
+     * 重新跑这一轮：reuseLastUser 告诉后端「末尾那条提问就是要用的，别再写一遍」。
+     * 不传的话会话里会出现两条一模一样的用户消息。
+     */
+    await api("/session/prompt", {
+      method: "POST",
+      body: JSON.stringify({ message: prompt, sessionId, reuseLastUser: true }),
+    });
+    addRunningSession(sessionId);
+    void refreshContextUsage();
+    void reloadSessions();
+  }, [
+    session,
+    timeline,
+    streaming,
+    sessionSwitching,
+    worktreeBusy,
+    loadCurrentSession,
+    addRunningSession,
+    refreshContextUsage,
+    reloadSessions,
+    pushError,
+  ]);
+
+  /**
+   * 删除**这一轮**：把当前这一轮的提问和回答一起抹掉，会话本身保留。
+   *
+   * 和重试的区别只有一个 —— 删完不再重新生成。两者都靠原地截断到本轮检查点
+   * 实现（检查点打在这轮提问之前，所以截断正好覆盖整轮）；
+   * 重试额外会 keepLastUser 保住那条提问。
+   */
+  const deleteCurrentTurn = useCallback(async () => {
+    if (!session || sessionSwitching) return;
+    const lastUser = [...timeline]
+      .reverse()
+      .find((item) => item.kind === "message" && item.role === "user");
+    if (!lastUser || lastUser.kind !== "message") {
+      pushError("当前对话没有可删除的提问");
+      return;
+    }
+    if (streaming) {
+      await api("/session/abort", {
+        method: "POST",
+        body: JSON.stringify({ sessionId: session.id }),
+      }).catch(() => undefined);
+    }
+
+    /*
+     * 同样交给后端定位最后一轮（理由见 retryGeneration）。
+     * inPlace 但**不带** keepLastUser：提问和回答一起删掉。
+     */
+    const restored = await api<{ id?: string; filePath?: string }>(
+      "/session/checkpoints/restore",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          checkpointId: "last-turn",
+          preserveCheckpoints: true,
+          inPlace: true,
+        }),
+      },
+    ).catch((err) => {
+      pushError(err instanceof Error ? err.message : String(err));
+      return null;
+    });
+    if (!restored?.id) return;
+
+    setTimeline([]);
+    setPlan(null);
+    setContextWarningDismissed(false);
+    await loadCurrentSession();
+    void refreshContextUsage();
+    void reloadSessions();
+  }, [
+    session,
+    timeline,
+    streaming,
+    sessionSwitching,
+    loadCurrentSession,
+    refreshContextUsage,
+    reloadSessions,
     pushError,
   ]);
 
@@ -4537,6 +4889,8 @@ export default function App() {
         clearQueuedPrompts();
         setRecoveredPrompts([]);
         setLastTurn(null);
+        // 新会话没有历史模型记录：界面回到用户手动选的全局模型
+        setSessionProviderId(null);
         const created = await api<{ id?: string }>("/session/new", {
           method: "POST",
           body: JSON.stringify({ cwd: target, approvalMode: defaultPermissionMode }),
@@ -4643,6 +4997,24 @@ export default function App() {
     [session?.filePath, switchSession],
   );
 
+  /** 切到版本链中的某一次生成结果：纯切会话，不碰文件。 */
+  const switchGenerationVersion = useCallback(
+    async (index: number) => {
+      const target = versionChain[index];
+      if (!target || !target.filePath) return;
+      setVersionCursor(index);
+      await switchSession(target.filePath);
+    },
+    [versionChain, switchSession],
+  );
+
+  /** 当前会话在版本链中的序号（0-based）；不在链里 = -1 */
+  const versionIndex = (() => {
+    const index = versionChain.findIndex((item) => item.id === session?.id);
+    return index >= 0 ? index : versionChain.length ? versionChain.length - 1 : 0;
+  })();
+  const versionCount = versionChain.length;
+
   /** 侧栏重命名任意会话：立即更新列表与当前标题，服务端也会广播。 */
   const renameSessionByPath = useCallback(
     async (filePath: string, title: string) => {
@@ -4738,6 +5110,12 @@ export default function App() {
     },
     [deleteSessionsByPath],
   );
+
+  /** 删除当前对话：只删会话，不回滚任何文件。 */
+  const deleteCurrentConversation = useCallback(async () => {
+    if (!session?.filePath) return;
+    await deleteSessionByPath(session.filePath);
+  }, [session, deleteSessionByPath]);
 
   /**
    * 归档区删除：先删文件，再把**真正删掉的**从 archivedSessions 里摘掉。
@@ -5255,10 +5633,19 @@ export default function App() {
             saved: { providers: saved.providers, providerId: saved.providerId },
             submitted: { providers: nextSettings.providers, providerId: nextSettings.providerId },
           });
+          /*
+           * 只合并「这次真正提交的两项」，不要把整个回执铺开。
+           *
+           * 以前是 `{ ...saved, providers, providerId }` —— saved 是磁盘上的
+           * 完整设置，里面的 providerId 可能已经是历史回落后的值（比如第一个
+           * 免费模型）。整体铺开会把它盖回界面，用户明明在改模型列表，
+           * 当前模型却被换掉了。providerId 一律以本次提交算出的为准。
+           */
           const reconciled: Settings = {
-            ...saved,
+            ...settings,
+            ...(saved.language ? { language: saved.language } : {}),
             providers: echo.providers ?? nextSettings.providers,
-            providerId: echo.providerId,
+            providerId: echo.providerId ?? nextSettings.providerId,
           };
           if (providersEpochRef.current === epoch) setSettings(reconciled);
           return true;
@@ -5302,7 +5689,28 @@ export default function App() {
           providers: [{ id: providerId, enabled }],
           ...(activeId && activeId !== settings.providerId ? { providerId: activeId } : {}),
         });
-        if (providersEpochRef.current === epoch) setSettings(saved);
+        /*
+         * 只把「这次真正改动的字段」合回去，不拿回执整体覆盖。
+         * 回执里的 providerId 是磁盘值，磁盘值可能已经是历史回落的结果 ——
+         * 整体覆盖会让用户点个开关就把当前模型换掉。
+         */
+        if (providersEpochRef.current === epoch && saved?.providers) {
+          const savedById = new Map(saved.providers.map((item) => [item.id, item]));
+          setSettings((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  providers: (prev.providers ?? []).map((item) => {
+                    const fresh = savedById.get(item.id);
+                    // 只取 enabled（这次改的），其余字段以界面现有值为准
+                    return fresh && typeof fresh.enabled === "boolean"
+                      ? { ...item, enabled: fresh.enabled }
+                      : item;
+                  }),
+                }
+              : prev,
+          );
+        }
         if (activeId && activeId !== settings.providerId) {
           await api("/session/model", {
             method: "PUT",
@@ -5610,6 +6018,14 @@ export default function App() {
   const changeActiveProvider = useCallback(
     async (providerId: string) => {
       if (!settings || !providers.some((item) => item.id === providerId)) return;
+      /*
+       * 用户手动选模型 = 明确表态，会话那个「历史记录」让位。
+       * 不清掉 sessionProviderId 的话，界面会继续显示会话里那个旧模型，
+       * 用户点了半天发现没变 —— 又是一个"选择没生效"。
+       */
+      setSessionProviderId(null);
+      // 记住切换前的选择：后端拒绝时要能回滚，不能让界面停在一个后端不认的模型上
+      const previousProviderId = settings.providerId;
       const nextSettings: Settings = { ...settings, providerId };
       setSettings(nextSettings);
       // 换模型只是换请求目标，不清会话统计（把缓存写入/输出抹掉是 bug）；
@@ -5622,15 +6038,62 @@ export default function App() {
         await providersSaveRef.current?.catch(() => undefined);
         // 那轮保存的回执会带上它自己当时的 providerId，可能把用户刚点的这个覆盖掉 —— 补回来
         setSettings((prev) => (prev ? { ...prev, providerId } : prev));
-        // 只持久化激活项并热切换，绝不重启 agent server：
-        // 重启会丢运行中的会话状态、还可能竞态新建空会话，导致「换模型后丢上下文」。
-        await window.veyra.saveProviderPrefs({ providerId });
+        /*
+         * 只通知 agent server 切当前会话的模型，**不写全局 settings.providerId**。
+         *
+         * 模型是会话级设置：A 会话用混元、B 会话用 Kimi，互不影响。以前这里调
+         * saveProviderPrefs({ providerId }) 把选择写进 settings.json —— 那是全
+         * 局单例，于是「在一个对话里换模型，另一个对话也跟着变」。
+         * 现在持久化由后端 setActiveProvider → persistSessionSettings 落到
+         * 当前会话的 session_settings 里，切回来各自还原。
+         */
         await api("/session/model", {
           method: "PUT",
           body: JSON.stringify({ provider: providerId }),
         });
-      } catch (err) {
-        pushError(err instanceof Error ? err.message : String(err));
+      } catch (firstError) {
+        /*
+         * 自愈：后端那个 list 可能已经过期。
+         *
+         * 后端 runtime 的 provider 列表是**独立一份**（启动时从 VEYRA_PROVIDERS
+         * 读一次，之后只能靠 PUT /config/providers 热更新），而云端同步 / 保存
+         * 时的热更新失败只打日志、不重试。于是会出现「设置里明明有这个模型，
+         * 后端却说 Unknown provider」—— 而且只有那几个，其余都正常。
+         *
+         * 这里把当前列表重新推一遍再切一次：正常情况零开销，异常情况自愈。
+         */
+        try {
+          await window.veyra.saveProviders({
+            providers: (nextSettings.providers ?? []).map((provider) => ({
+              ...provider,
+              apiKey: provider.apiKey || undefined,
+            })),
+            providerId,
+          });
+          await api("/session/model", {
+            method: "PUT",
+            body: JSON.stringify({ provider: providerId }),
+          });
+          return;
+        } catch {
+          /* 还失败就继续走下面的回滚 */
+        }
+        const err = firstError;
+        /*
+         * 切失败要**回滚**并说清原因。
+         *
+         * 以前这里只 pushError（提示条一闪就没了），界面还停在新模型上 ——
+         * 但后端没切成功，会话文件里仍然是旧模型，下一次 loadCurrentSession
+         * 就把界面拉回去。用户看到的就是「切过去了，又自己弹回来」，
+         * 而且完全没有线索。
+         *
+         * 注意这是"切不过去"不是"切了又变"，两者对用户来说都是同一个坑。
+         */
+        setSettings((prev) => (prev ? { ...prev, providerId: previousProviderId } : prev));
+        setSessionProviderId(null);
+        pushError(
+          `切换模型失败，已保持原模型：${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     },
     [settings, providers, pushError],
@@ -5651,8 +6114,21 @@ export default function App() {
             reasoningEffort: value || null,
           }),
         });
-        // 落盘以便下次启动记住；走 saveProviderPrefs 而不是 saveSettings，避免重启 agent server
-        await window.veyra.saveProviderPrefs({ providers: [{ id: target.id, reasoningEffort: value }] });
+        /*
+         * 落盘以便下次启动记住；走 saveProviderPrefs 而不是 saveSettings，避免重启 agent server。
+         *
+         * 关键：**不把回执整体写回 settings**。
+         * 回执里的 providerId 是磁盘上的值，而磁盘那个值可能因为历史回落
+         * 已经变成了别的模型（比如第一个 / 免费的那个）。以前这里如果拿
+         * setSettings(回执) 覆盖，用户只是调个思考强度，模型就被拽走了 ——
+         * 表现就是「一调 effort 就跳到别的模型，总是跳到免费/第一个」。
+         *
+         * 调强度只改一个字段，界面也只更新那一个字段；providerId 由用户
+         * 手动切模型时才动。
+         */
+        await window.veyra.saveProviderPrefs({
+          providers: [{ id: target.id, reasoningEffort: value }],
+        });
         setSettings((prev) =>
           prev
             ? {
@@ -5992,7 +6468,7 @@ export default function App() {
             <AutomationNav />
           ) : (
             <ConversationPanel
-              sessions={sessions}
+                sessions={sessions}
               currentSessionId={session?.id}
               runningSessionIds={runningSessionIds}
               approvalSessionIds={[
@@ -6028,7 +6504,7 @@ export default function App() {
               onReorderConversations={reorderConversations}
               onRemoveProject={removeProject}
               onOpenProject={(cwd) => void openProject(cwd)}
-            />
+              />
           )
         }
         inspector={
@@ -6205,6 +6681,12 @@ export default function App() {
                 const path = session?.filePath;
                 if (path) void branchSessionByPath(path);
               }}
+              onRetrySession={() => void retryGeneration()}
+              onDeleteTurn={() => void deleteCurrentTurn()}
+              versionIndex={versionCount > 1 ? versionIndex : undefined}
+              versionCount={versionCount > 1 ? versionCount : undefined}
+              onPrevVersion={() => void switchGenerationVersion(versionIndex - 1)}
+              onNextVersion={() => void switchGenerationVersion(versionIndex + 1)}
               onOpenPlan={(path) => {
                 setPlanTabPath(path);
                 setPlanDocVersion((current) => current + 1);
@@ -6225,9 +6707,18 @@ export default function App() {
                 setPromptSuggestion(null);
               }}
             />
-            {/* 审批卡片贴在输入框上方：不盖住对话，随手就能答 */}
+            {/*
+              审批卡片贴在输入框上方：不盖住对话，随手就能答。
+
+              外面这层和 <Composer> 内部同构：wrap 给左右 20px 边距，
+              stack 用 --content-max 居中。不包的话卡片会直接顶到对话区
+              左右两侧（它是 Composer 的兄弟节点，没有宽度约束），
+              跟输入框的宽度对不齐，看着很难看。
+            */}
             {approval && !sessionSwitching ? (
-              <ApprovalCard
+              <div className="mc-approvalwrap">
+                <div className="mc-approvalstack">
+                  <ApprovalCard
                 callId={approval.callId}
                 tool={approval.tool}
                 input={approval.input}
@@ -6242,9 +6733,13 @@ export default function App() {
                 source={approval.source}
                 hookReason={approval.hookReason}
                 sandboxEscape={approval.sandboxEscape}
-                onApprove={(options) => void respondApproval(true, options)}
-                onDeny={(feedback) => void respondApproval(false, feedback ? { feedback } : undefined)}
-              />
+                    onApprove={(options) => void respondApproval(true, options)}
+                    onDeny={(feedback) =>
+                      void respondApproval(false, feedback ? { feedback } : undefined)
+                    }
+                  />
+                </div>
+              </div>
             ) : null}
             <Composer
               value={input}
@@ -6294,6 +6789,8 @@ export default function App() {
               recoveredPrompts={recoveredPrompts}
               onSendRecovered={sendRecoveredPrompt}
               onDiscardRecovered={(id) => void discardRecoveredPrompt(id)}
+              onRetry={() => void retryGeneration()}
+              canRetry={Boolean(session && timeline.some((item) => item.kind === "message" && item.role === "user"))}
               canUse={canUse}
               workspace={session?.cwd ?? settings?.workspace}
               projectCwd={projectCwd}

@@ -15,6 +15,9 @@ src-tauri/target/
 *.nsis.zip
 installer-*.png
 !resources/installer-*.png
+*.apk
+*.aab
+*.ipa
 
 # ---- 临时与一次性脚本 ----
 tmp-*
@@ -37,6 +40,9 @@ scripts/*.cjs
 scripts/*.py
 scripts/*.exe
 !scripts/build-*.ps1
+!scripts/prepare-release-deps.mjs
+# 调试脚手架（本地验证用，含大量临时文件）
+scripts/mobile-test/
 
 # ---- 抓取来的上游参考源码（只在本机参考，不入仓库）----
 cua-src/
@@ -46,6 +52,8 @@ cua-assets/
 *.png
 !resources/**/*.png
 !desktop/src/assets/**/*.png
+!mobile-android/src/**/*.png
+!mobile-android/web/**/*.png
 cursor-*.png
 frames/
 
@@ -56,6 +64,14 @@ frames/
 Thumbs.db
 desktop.ini
 
+# ---- 个人调试脚本（含本机绝对路径，不入仓库）----
+push.ps1
+restart-dev.ps1
+dev-*.ps1
+
+# ---- 本机截图 / 素材（不属于产品代码）----
+主页截图/
+
 # ---- 本地密钥与凭据（任何情况下都不提交）----
 *.pem
 *.pfx
@@ -64,12 +80,37 @@ auth.json
 cloud.json
 route.json
 
-# ---- 云端真实凭据（不进公开仓库，但会打包进安装包）----
+# ---- 云端真实凭据（不进公开仓库，但会打包进安装区）----
 cloud-secrets.json
 host/cloud-config.mjs
 !cloud-config.example.mjs
 
-# 打包中间产物
+# ---- 打包中间产物 ----
 .deps-staging/
 release-deps/
 node.exe
+
+# ---- 运行时数据（用户本机状态，绝不入仓库）----
+.veyra-worker/
+.veyra/
+lingxi.db
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+sessions/
+assets/
+.recovery/
+logs/
+
+# ---- 独立产品线（各自有独立仓库/打包流程，不并进本仓库）----
+官网/
+
+# ---- Android 工程的构建产物（源码仍提交）----
+mobile-android/.gradle/
+mobile-android/build/
+mobile-android/checks/
+mobile-android/.kotlin/
+mobile-android/local.properties
+mobile-android/captures/
+*.hprof

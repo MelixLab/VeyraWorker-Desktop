@@ -419,36 +419,71 @@ function isToolCallMessage(message: ChatMessage): boolean {
 
 /**
  * 修复落盘历史里的工具调用配对（中止回合、老会话缺工具结果）：
- *  - assistant.tool_calls 中没有对应 tool 结果的调用会被移除；
+ *  - assistant.tool_calls 中没有**紧跟自己**的 tool 结果的调用会被移除；
  *  - 找不到对应调用的孤儿 tool 消息会被丢弃；
  *  - 移除后既无正文也无思考的空 assistant 消息会被丢弃。
  * 返回新数组，不修改入参。
+ *
+ * 【为什么必须看「紧随其后」而不是全局】
+ * OpenAI / DeepSeek / Anthropic 校验的是位置关系：带 tool_calls 的 assistant
+ * 后面必须**紧接**每个 tool_call_id 对应的 tool 消息。以前这里只收集全局
+ * 出现过的 tool_call_id，于是下面这种历史被判定为「配对完整」而原样发出：
+ *
+ *   assistant(tool_calls=[A])
+ *   user("继续")            ← 被插在中间
+ *   assistant(...)
+ *   tool(A)                 ← 结果来晚了很多条
+ *
+ * 服务商直接 400：
+ *   "An assistant message with 'tool_calls' must be followed by tool messages
+ *    responding to each 'tool_call_id'"
+ * 用户看到的就是「AI 写着写着突然爆炸」，而且该会话此后每发一次就炸一次
+ * （历史里那段非法结构一直在）。
+ *
+ * 现在按位置判断：只认紧跟在 assistant 之后、连续的 tool 消息。
  */
 export function repairToolPairs(messages: ChatMessage[]): ChatMessage[] {
-  const resultIds = new Set<string>();
-  for (const message of messages) {
-    if (message.role === "tool" && message.tool_call_id) resultIds.add(message.tool_call_id);
-  }
-
-  const keptCallIds = new Set<string>();
-  const emittedResults = new Set<string>();
   const repaired: ChatMessage[] = [];
-  for (const message of messages) {
+  /** 上一条 assistant 声明的、且已在本轮紧随位置出现过结果的 callId */
+  const pairedCallIds = new Set<string>();
+  const emittedResults = new Set<string>();
+
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+
     if (message.role === "tool") {
-      // 同一个 callId 只保留第一条结果，避免旧版裁剪产生的重复 tool 消息
-      if (keptCallIds.has(message.tool_call_id) && !emittedResults.has(message.tool_call_id)) {
+      /*
+       * tool 消息只有在「紧跟在它所属的 assistant 之后」时才算合法。
+       * pairedCallIds 由上方那条 assistant 填充 —— 中间只要夹了别的角色，
+       * 这个集合就是空的，迟到的结果会被当成孤儿丢掉。
+       */
+      const id = message.tool_call_id;
+      if (id && pairedCallIds.has(id) && !emittedResults.has(id)) {
         repaired.push(message);
-        emittedResults.add(message.tool_call_id);
+        emittedResults.add(id);
       }
       continue;
     }
+
     if (message.role !== "assistant" || !message.tool_calls?.length) {
       repaired.push(message);
+      // 非 assistant 消息打断配对窗口：后面迟到的 tool 结果不再认
+      pairedCallIds.clear();
       continue;
     }
 
-    const calls = message.tool_calls.filter((call) => resultIds.has(call.id));
-    for (const call of calls) keptCallIds.add(call.id);
+    /* 向后看：紧邻的连续 tool 消息里覆盖了哪些 call id */
+    const followingIds = new Set<string>();
+    for (let next = index + 1; next < messages.length; next += 1) {
+      const candidate = messages[next];
+      if (!candidate || candidate.role !== "tool") break;
+      if (candidate.tool_call_id) followingIds.add(candidate.tool_call_id);
+    }
+
+    const calls = message.tool_calls.filter((call) => followingIds.has(call.id));
+    pairedCallIds.clear();
+    for (const call of calls) pairedCallIds.add(call.id);
+
     const hasContent = Boolean(message.content?.trim());
     const hasReasoning = Boolean(message.reasoning?.trim());
     if (!calls.length) {

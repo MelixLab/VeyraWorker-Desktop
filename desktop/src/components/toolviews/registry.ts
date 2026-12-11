@@ -27,6 +27,7 @@ import {
 } from "./SessionViews";
 import { CommandView, GitView, JobView, RunCodeView } from "./TerminalViews";
 import { GenericActionView } from "./GenericView";
+import { ImageGenView } from "./ImageGenView";
 
 /** 工具名 → 专属展开体。表里没有的（MCP/插件/未知）走 GenericActionView。 */
 export const TOOL_VIEWS: Record<string, ComponentType<ToolViewProps>> = {
@@ -59,6 +60,7 @@ export const TOOL_VIEWS: Record<string, ComponentType<ToolViewProps>> = {
   tool_search: ToolSearchView,
   context_status: ContextStatusView,
   admit: AdmitView,
+  generate_image: ImageGenView,
 };
 
 export function resolveToolView(name: string): ComponentType<ToolViewProps> {

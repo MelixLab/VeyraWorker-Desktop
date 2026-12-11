@@ -14,6 +14,19 @@ import { createHash, randomUUID } from "node:crypto";
 export const MAX_TRAJECTORY_ENTRIES = 20;
 /** 单段文本上限：超长 AGENTS.md 不该把内存与响应撑爆。 */
 export const MAX_SEGMENT_CHARS = 32_000;
+/**
+ * 所有会话快照的总字符上限（约 8MB 文本）。
+ * 超过就按 LRU 淘汰最久没写入的会话 —— 见 PromptTrajectoryRecorder.trimSessions。
+ */
+export const MAX_TOTAL_TRAJECTORY_CHARS = 8_000_000;
+
+/** 一条快照占多少字符：分段正文 + 工具名，够用于配额估算 */
+function entryChars(entry: PromptTrajectoryEntry): number {
+  let total = 0;
+  for (const segment of entry.segments) total += segment.text.length;
+  for (const tool of entry.tools) total += tool.name.length + 32;
+  return total;
+}
 
 export type PromptSegmentRecord = {
   index: number;
@@ -91,6 +104,22 @@ function textOf(content: unknown): string {
 
 export class PromptTrajectoryRecorder {
   private readonly bySession = new Map<string, PromptTrajectoryEntry[]>();
+  /**
+   * 工具目录指纹缓存。
+   *
+   * record() 每次请求都要给全部工具算 sha1，而原实现是
+   *   JSON.stringify(tool.function.parameters)  +  JSON.stringify(tool.function)
+   * —— 每个工具序列化两次。工具目录有近 30 个、schema 动辄几百行，
+   * 长对话里每轮都重算一遍，纯属浪费（工具定义在一轮内根本不变）。
+   *
+   * 这里按工具对象引用缓存：目录重建时对象引用会变，缓存自然失效。
+   */
+  private readonly toolDigests = new WeakMap<
+    object,
+    { descriptionLength: number; schemaLength: number; sha1: string }
+  >();
+  /** 会话桶的总字符数，用于把长时间不用的会话彻底摘掉 */
+  private readonly sessionChars = new Map<string, number>();
 
   /** 记录一次实际请求；返回落库条目（含与上一条的 diff）。 */
   record(input: PromptTrajectoryInput): PromptTrajectoryEntry {
@@ -118,14 +147,24 @@ export class PromptTrajectoryRecorder {
     });
 
     const tools: PromptToolRecord[] = input.tools.map((tool, index) => {
-      const description = tool.function.description ?? "";
-      const schema = JSON.stringify(tool.function.parameters ?? {});
+      const fn = tool.function as object;
+      let cached = this.toolDigests.get(fn);
+      if (!cached) {
+        const description = tool.function.description ?? "";
+        const schema = JSON.stringify(tool.function.parameters ?? {});
+        cached = {
+          descriptionLength: description.length,
+          schemaLength: schema.length,
+          sha1: sha(JSON.stringify(tool.function)),
+        };
+        this.toolDigests.set(fn, cached);
+      }
       return {
         index,
         name: tool.function.name,
-        descriptionLength: description.length,
-        schemaLength: schema.length,
-        sha1: sha(JSON.stringify(tool.function)),
+        descriptionLength: cached.descriptionLength,
+        schemaLength: cached.schemaLength,
+        sha1: cached.sha1,
       };
     });
 
@@ -147,9 +186,50 @@ export class PromptTrajectoryRecorder {
 
     const bucket = this.bySession.get(input.sessionId) ?? [];
     bucket.push(entry);
-    if (bucket.length > MAX_TRAJECTORY_ENTRIES) bucket.shift();
+    // 单会话上限：超了丢最旧的，并同步扣掉它的字符数
+    while (bucket.length > MAX_TRAJECTORY_ENTRIES) {
+      const dropped = bucket.shift();
+      if (!dropped) break;
+      this.sessionChars.set(
+        input.sessionId,
+        Math.max(0, (this.sessionChars.get(input.sessionId) ?? 0) - entryChars(dropped)),
+      );
+    }
+    this.sessionChars.set(
+      input.sessionId,
+      (this.sessionChars.get(input.sessionId) ?? 0) + entryChars(entry),
+    );
     this.bySession.set(input.sessionId, bucket);
+
+    /*
+     * 会话桶总量也要有上限。
+     *
+     * 原实现只有「每会话 20 条」这一个限制，但 bySession 从不删除会话 ——
+     * 切走的会话（包括后台跑完的）会一直把它们的 20 条快照留在内存里。
+     * 每条快照含 system 分段正文（单段上限 32KB），开过的会话一多就是几百 MB。
+     * 长对话更容易命中，因为它自己那条桶也一直是满的。
+     *
+     * 这里按「最久没写入的会话先淘汰」压总字符数，把长期不用的彻底摘掉。
+     */
+    this.trimSessions(input.sessionId);
     return entry;
+  }
+
+  /** 把会话桶的总字符数压到上限内（保留刚写入的那个） */
+  private trimSessions(keepSessionId: string): void {
+    let total = 0;
+    for (const chars of this.sessionChars.values()) total += chars;
+    if (total <= MAX_TOTAL_TRAJECTORY_CHARS) return;
+
+    // Map 的迭代顺序 = 插入顺序；先写入的在前，正好当 LRU 用
+    for (const sessionId of [...this.bySession.keys()]) {
+      if (total <= MAX_TOTAL_TRAJECTORY_CHARS) break;
+      if (sessionId === keepSessionId) continue;
+      const chars = this.sessionChars.get(sessionId) ?? 0;
+      this.bySession.delete(sessionId);
+      this.sessionChars.delete(sessionId);
+      total -= chars;
+    }
   }
 
   /** 旧 → 新；limit 截的是尾部（最近 N 条）。 */
@@ -160,6 +240,16 @@ export class PromptTrajectoryRecorder {
 
   clear(sessionId: string): void {
     this.bySession.delete(sessionId);
+    this.sessionChars.delete(sessionId);
+  }
+
+  /** 诊断用：当前驻留了多少会话、多少条快照、多少字符 */
+  stats(): { sessions: number; entries: number; chars: number } {
+    let entries = 0;
+    let chars = 0;
+    for (const bucket of this.bySession.values()) entries += bucket.length;
+    for (const value of this.sessionChars.values()) chars += value;
+    return { sessions: this.bySession.size, entries, chars };
   }
 }
 

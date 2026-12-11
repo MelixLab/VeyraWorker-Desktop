@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SendButton } from "./ChatParts";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { LuMic, LuArrowDown, LuArrowRight, LuArrowUp, LuCheck, LuChevronDown, LuChevronLeft, LuChevronRight, LuCircleAlert, LuEye, LuFolder, LuGitBranch, LuGitFork, LuGripVertical, LuListChecks, LuLoaderCircle, LuPaperclip, LuPlus, LuPencil, LuPuzzle, LuRotateCw, LuSearch, LuShield, LuShieldCheck, LuSparkles, LuTarget, LuWandSparkles, LuX } from "react-icons/lu";
@@ -402,6 +403,8 @@ export function Composer({
   recoveredPrompts,
   onSendRecovered,
   onDiscardRecovered,
+  onRetry,
+  canRetry,
   canUse,
   workspace,
   projectCwd,
@@ -503,6 +506,10 @@ export function Composer({
   recoveredPrompts: QueuedPrompt[];
   onSendRecovered: (item: QueuedPrompt) => void;
   onDiscardRecovered: (id: string) => void;
+  /** 重新生成上一轮 */
+  onRetry?: () => void;
+  /** 有用户消息才允许重试 */
+  canRetry?: boolean;
   canUse: boolean;
   workspace?: string;
   /** 项目目录（worktree 会话归回原项目）；只用于项目胶囊与 worktree 开关 */
@@ -524,6 +531,12 @@ export function Composer({
   onChangeActiveProvider: (providerId: string) => void;
   /** 打开 设置 → 模型（模型弹层底部「管理模型」） */
   onManageModels: () => void;
+  /**
+   * 云端模型同步完成后回调（重新拉 settings）。
+   * 每次打开模型弹层都会静默同步一次，可用性/倍率是活的，
+   * 不同步就会出现「列表里还是登录那天的状态」。
+   */
+  onCloudProvidersRefreshed?: () => void;
   model: string;
   effort?: string;
   onChangeEffort: (value: string) => void;
@@ -1783,16 +1796,7 @@ export function Composer({
         <span className="mc-sendbtn__stopsquare" aria-hidden="true" />
       </button>
     ) : (
-      <button
-        type="button"
-        className="mc-sendbtn"
-        aria-label={t("action.send")}
-        title={t("action.send")}
-        disabled={sendDisabled}
-        onClick={pluginSend}
-      >
-        <LuArrowUp size={17} />
-      </button>
+      <SendButton label={t("action.send")} disabled={sendDisabled} onClick={pluginSend} />
     );
 
   return (

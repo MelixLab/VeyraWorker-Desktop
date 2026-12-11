@@ -18,6 +18,7 @@ import {
   LuBoxes,
   LuPanelTop,
   LuSettings,
+  LuSmartphone,
   LuShield,
   LuShieldCheck,
   LuSparkles,
@@ -47,6 +48,7 @@ import { GeneralSection } from "./GeneralSection";
 import { IslandSection } from "./IslandSection";
 import { LearningSection } from "./LearningSection";
 import { MemorySection } from "./MemorySection";
+import { MobileControlSection } from "./MobileControlSection";
 import { ModelsSection } from "./ModelsSection";
 import { ProjectsSection } from "./ProjectsSection";
 import { RewindSection } from "./RewindSection";
@@ -77,6 +79,7 @@ export type CoreSettingsSectionId =
   | "dataImport"
   | "storage"
   | "connections"
+  | "mobileControl"
   | "usage"
   | "agents"
   | "webSearch"
@@ -105,6 +108,7 @@ const SECTIONS: Array<{
   { id: "projects", labelKey: "sections.projects", icon: LuFolder },
   { id: "storage", labelKey: "sections.storage", icon: LuHardDrive },
   { id: "connections", labelKey: "sections.connections", icon: LuCable },
+  { id: "mobileControl", labelKey: "sections.mobileControl", icon: LuSmartphone },
   { id: "usage", labelKey: "sections.usage", icon: LuChartColumn },
   { id: "agents", labelKey: "sections.agents", icon: LuUsers },
   { id: "models", labelKey: "sections.models", icon: LuBoxes, divider: true },
@@ -369,6 +373,7 @@ export function SettingsBody({
       />
     ),
     shortcuts: <ShortcutsSection />,
+    mobileControl: <MobileControlSection />,
     projects: (
       <ProjectsSection
         projects={projects}

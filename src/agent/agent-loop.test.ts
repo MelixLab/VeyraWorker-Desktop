@@ -504,7 +504,7 @@ describe("runAgentLoop 薄循环", () => {
     expect(host.trace.metrics).toBe(1);
   });
 
-  it("turn_stop 拦截：reason 作为 user 消息续跑，下一轮带该消息", async () => {
+  it("turn_stop 拦截：reason 作为隐藏 context note 续跑，不显示成用户消息", async () => {
     let stopCalls = 0;
     const host = createMockHost({
       script: [{ message: assistant("done?") }, { message: assistant("really done") }],
@@ -517,10 +517,13 @@ describe("runAgentLoop 薄循环", () => {
     });
     await runAgentLoop(host);
     expect(host.trace.streams).toHaveLength(2);
-    expect(host.trace.pushedUserMessages).toEqual(["run the tests first"]);
-    // 续跑那一轮的请求里能看到注入的 user 消息
+    expect(host.trace.pushedUserMessages).toEqual([]);
+    expect(host.trace.pushedContextNotes).toEqual(["[plan] run the tests first"]);
+    // 续跑那一轮的请求里仍能看到注入的 user 消息（宿主注入，不进聊天时间线）
     expect(
-      host.trace.streams[1].some((m) => m.role === "user" && m.content === "run the tests first"),
+      host.trace.streams[1].some(
+        (m) => m.role === "user" && m.content === "[plan] run the tests first",
+      ),
     ).toBe(true);
     expect(host.trace.completed).toEqual(["really done"]);
     expect(host.trace.metrics).toBe(1);

@@ -334,15 +334,20 @@ function modelTokens(model: string): string[] {
 
 /**
  * 按模型名识别品牌图标：大小写不敏感，随机前后缀、聚合平台前缀都不影响。
- * （`acme-DeepSeek-1313013`、`jwadijawodwadeepseek1313013`、`openrouter/deepseek/deepseek-v3` 都认 deepseek）
+ * （`acme-DeepSeek-1313013`、`jwajdijawodwadeepseek1313013`、`openrouter/deepseek/deepseek-v3` 都认 deepseek）
  *
  * 匹配顺序：
  *  1. 模型名（或其中某个被分隔开的词）以品牌词开头 —— 最准，保留原有行为；
  *  2. 品牌词出现在模型名任意位置 —— 只对足够独特的词生效（见 MODEL_ICON_RULES 的 anywhere）。
  * 返回 undefined 表示认不出品牌，调用方用 `"meow"`（VeyraWorker 自己的 Logo）兜底。
+ *
+ * 入参可能为空：provider 的 model/displayName 都是可选字段，设置里存在半成品
+ * provider（用户新建到一半、或历史数据缺字段）。以前这里直接 model.trim()，
+ * 一旦为空就整个组件树崩（Cannot read properties of undefined (reading 'trim')），
+ * 表现为白屏。这里统一兜成空串，认不出品牌就走默认 Logo。
  */
-export function modelIconKey(model: string): string | undefined {
-  const trimmed = model.trim().toLowerCase();
+export function modelIconKey(model?: string | null): string | undefined {
+  const trimmed = String(model ?? "").trim().toLowerCase();
   if (!trimmed) return undefined;
   // 聚合平台前缀（openrouter 的 vendor/model）取最后一段做「开头」判定
   const bare = trimmed.slice(trimmed.lastIndexOf("/") + 1);
@@ -364,10 +369,14 @@ export function modelIconKey(model: string): string | undefined {
  * 模型行图标：模型 ID 优先（真实品牌），用户设置的显示名兜底。
  * 路由组/聚合器常把模型 ID 换成别名，此时 ID 认不出品牌，但显示名通常还写着
  * "DeepSeek-Flash"；反过来 ID 准确时不被用户随手改的显示名带偏。
+ *
+ * 入参字段都可空：设置里存在半成品 provider，别让 UI 因为缺 model 崩掉。
  */
 export function providerModelIconKey(provider: {
-  model: string;
+  model?: string | null;
   displayName?: string | null;
 }): string {
-  return modelIconKey(provider.model) ?? modelIconKey(provider.displayName ?? "") ?? "meow";
+  return (
+    modelIconKey(provider.model) ?? modelIconKey(provider.displayName ?? "") ?? "meow"
+  );
 }

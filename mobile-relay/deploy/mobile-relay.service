@@ -1,0 +1,25 @@
+[Unit]
+Description=MeowCode mobile relay
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=mobile-relay
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/mobile-relay.env
+Environment=DATA_DIR=/var/lib/mobile-relay
+WorkingDirectory=/opt/mobile-relay
+ExecStart=/usr/bin/node /opt/mobile-relay/server.mjs
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

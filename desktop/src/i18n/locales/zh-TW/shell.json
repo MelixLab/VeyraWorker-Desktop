@@ -275,7 +275,7 @@
     "actKeys": "傳送按鍵 {{keys}}",
     "actType": "輸入文字「{{text}}」",
     "actGeneric": "執行 {{tool}}",
-    "desktopHint": "Agent 會在這個視窗裡點擊、輸入或讀取控件。它不會搶走你的滑鼠焦點，但螢幕上會發生真實的操作。",
+    "desktopHint": "不搶焦點，但螢幕上會發生真實的操作。",
     "sandboxEscape": "命令被沙箱攔下，需要在沙箱外重跑：{{detail}}",
     "stale": "目標檔案在審批期間被改動了，預覽已重新生成，請再確認一次。",
     "feedbackPlaceholder": "告訴 Agent 為什麼不行（可留空）",

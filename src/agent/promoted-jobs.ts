@@ -16,6 +16,8 @@ import type { JobChunk, JobInfo, JobManager } from "./jobs.js";
  */
 
 const BUFFER_MAX_CHARS = 256 * 1024;
+/** 超过上限后一次裁到 75%：避免「每来一块都裁一次」的抖动 */
+const TRIM_TARGET_RATIO = 0.75;
 const JOB_RETENTION_MS = 10 * 60 * 1000;
 const MAX_PROMOTED_JOBS = 8;
 
@@ -25,8 +27,19 @@ type PromotedJob = {
   cwd: string;
   startedAt: string;
   child: ChildProcess;
-  buffer: string;
-  bufferStart: number;
+  /**
+   * 输出分块累积。
+   *
+   * 不能用 `buffer += text`：大字符串上的 `+=` 是「重新分配 + 整段复制」，
+   * 持续输出的命令（日志 / 进度条 / 编译输出）每来一块就复制一次当前全部内容，
+   * 累计 O(n²)。一条输出几百 MB 的命令足以把事件循环占死几十秒 ——
+   * 这正是「一跑终端命令就整个卡死、CPU 99%、界面点什么都没反应」的成因。
+   */
+  chunks: string[];
+  /** chunks 里当前的字符总数 */
+  chars: number;
+  /** 已被裁掉的字符数（对外 offset 的基准） */
+  droppedChars: number;
   exited: boolean;
   code: number | null;
   exitedAt?: number;
@@ -49,6 +62,30 @@ export type PromotedJobStore = JobManager & {
   }): string;
 };
 
+/** 把分块拼成字符串（只有真正需要读内容时才调用） */
+function joinChunks(job: PromotedJob): string {
+  return job.chunks.length === 1 ? job.chunks[0]! : job.chunks.join("");
+}
+
+/** 裁掉最旧的内容，一次裁到目标水位（不是每块都裁） */
+function trimJob(job: PromotedJob): void {
+  const target = Math.floor(BUFFER_MAX_CHARS * TRIM_TARGET_RATIO);
+  while (job.chars > target && job.chunks.length > 1) {
+    const dropped = job.chunks.shift();
+    if (dropped === undefined) break;
+    job.chars -= dropped.length;
+    job.droppedChars += dropped.length;
+  }
+  // 只剩一块但还超长：从头部截断这一块
+  if (job.chars > BUFFER_MAX_CHARS && job.chunks.length === 1) {
+    const only = job.chunks[0]!;
+    const cut = job.chars - target;
+    job.chunks[0] = only.slice(cut);
+    job.chars -= cut;
+    job.droppedChars += cut;
+  }
+}
+
 export function createPromotedJobStore(): PromotedJobStore {
   const jobs = new Map<string, PromotedJob>();
 
@@ -66,25 +103,32 @@ export function createPromotedJobStore(): PromotedJobStore {
     for (const check of [...job.waiters]) check();
   };
 
+  /**
+   * 追加输出。
+   *
+   * 三条纪律（都是踩过坑才加上的）：
+   *  1. 只往数组里 push，不做大字符串拼接（避免 O(n²) 复制）；
+   *  2. 超限时一次裁掉一大块，而不是每块都裁；
+   *  3. 没有等待者就不唤醒 —— 否则每个 chunk 都要跑一遍 snapshot()，
+   *     而 snapshot 本身要 join 整个缓冲，等于把上面的优化又抵消掉。
+   */
   const append = (job: PromotedJob, text: string): void => {
     if (!text) return;
-    job.buffer += text;
-    if (job.buffer.length > BUFFER_MAX_CHARS) {
-      const drop = job.buffer.length - BUFFER_MAX_CHARS;
-      job.buffer = job.buffer.slice(drop);
-      job.bufferStart += drop;
-    }
-    wake(job);
+    job.chunks.push(text);
+    job.chars += text.length;
+    if (job.chars > BUFFER_MAX_CHARS * 1.5) trimJob(job);
+    if (job.waiters.size) wake(job);
   };
 
   const snapshot = (job: PromotedJob, offset: number | undefined): JobChunk => {
-    const requested = offset === undefined ? job.bufferStart : Math.max(0, Math.floor(offset));
-    const from = Math.max(requested, job.bufferStart);
+    const requested = offset === undefined ? job.droppedChars : Math.max(0, Math.floor(offset));
+    const from = Math.max(requested, job.droppedChars);
+    const full = joinChunks(job);
     return {
-      data: job.buffer.slice(from - job.bufferStart),
-      offset: job.bufferStart + job.buffer.length,
-      bufferStart: job.bufferStart,
-      truncated: requested < job.bufferStart,
+      data: full.slice(from - job.droppedChars),
+      offset: job.droppedChars + job.chars,
+      bufferStart: job.droppedChars,
+      truncated: requested < job.droppedChars,
       exited: job.exited,
       code: job.code,
     };
@@ -99,8 +143,14 @@ export function createPromotedJobStore(): PromotedJobStore {
         resolve(snapshot(job, from));
       };
       const check = (): void => {
-        const chunk = snapshot(job, from);
-        if (chunk.exited || (until === "output" && chunk.data.length)) finish();
+        // 先判退出：不必每次都 join 整个缓冲
+        if (job.exited) {
+          finish();
+          return;
+        }
+        // from 是绝对 offset；当前末尾也是绝对 offset，直接比
+        const end = job.droppedChars + job.chars;
+        if (until === "output" && end > from) finish();
       };
       const timer = setTimeout(finish, timeoutMs);
       timer.unref?.();
@@ -125,8 +175,9 @@ export function createPromotedJobStore(): PromotedJobStore {
         cwd,
         startedAt: new Date().toISOString(),
         child,
-        buffer: "",
-        bufferStart: 0,
+        chunks: [],
+        chars: 0,
+        droppedChars: 0,
         exited: false,
         code: null,
         waiters: new Set(),
@@ -167,8 +218,17 @@ export function createPromotedJobStore(): PromotedJobStore {
     async wait(id, options) {
       const job = jobs.get(id);
       if (!job) return null;
+      /*
+       * 不带 offset = 「从现在起等新内容」。
+       * until=exit 时要拿**全部**已积累的输出，所以起点得是缓冲区起点而不是末尾 ——
+       * 否则进程一退出，wait 返回的 data 是空的，调用方拿不到任何输出。
+       */
       const from =
-        options.offset === undefined ? job.bufferStart + job.buffer.length : Math.max(0, options.offset);
+        options.offset !== undefined
+          ? Math.max(0, options.offset)
+          : options.until === "exit"
+            ? job.droppedChars
+            : job.droppedChars + job.chars;
       return await waitFor(job, from, options.timeoutMs, options.until);
     },
     async write() {

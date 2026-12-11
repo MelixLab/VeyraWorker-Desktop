@@ -181,9 +181,13 @@ function buildTurns(items: TimelineItem[], labels: Labels): LedgerTurn[] {
         status:
           item.ok === false
             ? "error"
-            : // 回放条目没有 ok 字段（历史重建不做实时判定），按已完成展示；
-              // 只有真正在跑（无 replayed、无 ok）的才显示进行中
-              item.ok === true || item.replayed === true
+            : /*
+               * 回放条目没有 ok 字段，但**不能一律当已完成**：
+               * 结果没落盘（没有 output）意味着它要么还在跑（子任务 wait、
+               * 后台命令），要么上次进程中断了。这时标 ok 会让用户以为
+               * 已经跑完、实际还在等 —— 和 ToolRow 的判定保持一致。
+               */
+              item.ok === true || (item.replayed === true && item.output !== undefined)
               ? "ok"
               : "running",
         sections: [

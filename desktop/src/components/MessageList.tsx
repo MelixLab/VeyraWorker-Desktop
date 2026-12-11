@@ -112,6 +112,12 @@ export function MessageList({
   onEditUserMessage,
   onOpenReview,
   onBranchSession,
+  onRetrySession,
+  onDeleteTurn,
+  versionIndex,
+  versionCount,
+  onPrevVersion,
+  onNextVersion,
   focus,
   suggestion,
   onSuggestionUse,
@@ -165,6 +171,15 @@ export function MessageList({
   onOpenReview?: () => void;
   /** 每轮操作行的「创建新分支」：复制当前会话为新分支并切过去 */
   onBranchSession?: () => void;
+  /** 每轮操作行的「重试」：保留上一遍结果并重发最后一次提问 */
+  onRetrySession?: () => void;
+  /** 每轮操作行的「删除对话」：删整条会话，不回滚文件 */
+  onDeleteTurn?: () => void;
+  /** 重试版本链：当前序号（0-based）与总数，>1 时显示 < n/m > */
+  versionIndex?: number;
+  versionCount?: number;
+  onPrevVersion?: () => void;
+  onNextVersion?: () => void;
   /** 会话全文检索跳转意图：滚动到指定消息并短暂高亮（token 变化触发重播） */
   focus?: { messageIndex: number; token: number } | null;
   /** 回合结束后预测的下一句：显示在对话末尾，点击填入输入框（不发送） */
@@ -877,6 +892,12 @@ export function MessageList({
                         usage={info.usage}
                         markdown={copyMarkdown}
                         onBranch={onBranchSession}
+                        onRetry={onRetrySession}
+                        onDeleteTurn={onDeleteTurn}
+                        versionIndex={versionIndex}
+                        versionCount={versionCount}
+                        onPrevVersion={onPrevVersion}
+                        onNextVersion={onNextVersion}
                       />
                     ) : null}
                     <PluginSlot

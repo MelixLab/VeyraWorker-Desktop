@@ -343,6 +343,10 @@
     "tokens": "Tokens used",
     "time": "Conversation time",
     "creditsUsed": "{{value}} used",
-    "creditsHint": "Credits spent in this turn"
+    "creditsHint": "Credits spent in this turn",
+    "deleteDialogTitle": "Delete this turn?",
+    "deleteDialogDesc": "This turn's question and answer will be removed. The conversation itself and other turns stay intact. This cannot be undone.",
+    "cancel": "Cancel",
+    "deleteConfirm": "Delete turn"
   }
 }

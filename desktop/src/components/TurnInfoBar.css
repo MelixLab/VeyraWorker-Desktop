@@ -41,6 +41,27 @@
   background: var(--surface-hover);
   color: var(--fg);
 }
+/*
+ * 删除整个对话：破坏性操作，悬停时给危险色。
+ * 它和「复制 / 分支 / 重试」长在同一行，必须一眼能分辨出这个不是本轮操作。
+ */
+.mc-turninfo__action--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+/* 重试版本切换：< n/m > 夹在两个箭头中间，跟其他图标同一行 */
+.mc-turninfo__versions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.mc-turninfo__versioncount {
+  font-size: var(--fs-xs, 12px);
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+  min-width: 26px;
+  text-align: center;
+}
 /* 时间 chip：悬停/聚焦时在正上方弹出「耗时 / 使用 Token」卡片 */
 .mc-turninfo__timewrap {
   position: relative;

@@ -50,6 +50,12 @@ import {
   type WebSearchResult,
 } from "./web-search.js";
 import { fetchWebPage, type WebFetchOutcome } from "./web-fetch.js";
+import {
+  DEFAULT_IMAGE_MODEL,
+  imageModelById,
+  type ImageGenerateResult,
+} from "./image-models.js";
+import { generateImages } from "./image-generate.js";
 import { multiEditPaths } from "./multi-edit.js";
 import {
   displayPath,
@@ -284,8 +290,19 @@ function hookInput(input: unknown): Record<string, unknown> {
 }
 
 function lastUserMessage(session: SessionStore): string | undefined {
-  for (let index = session.messages.length - 1; index >= 0; index -= 1) {
-    const message = session.messages[index];
+  /*
+   * 必须先取一次数组再遍历。
+   *
+   * `session.messages` 是个 getter：每次读都会 filter + map 出**全新数组**，
+   * 带图的消息还会再 new 一个对象（stripMessageAssets）。写成
+   *   for (…; index = session.messages.length - 1; …) { session.messages[index] }
+   * 就会在循环里重建 N 次整个历史 —— O(n²)。几百条消息的会话下，
+   * 单次调用能造出十万级临时对象，堆瞬间冲高、GC 停顿到秒级，
+   * 表现就是「界面还在动但点什么都没反应」。
+   */
+  const messages = session.messages;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
     if (message.role === "user" && typeof message.content === "string" && message.content.trim()) {
       return message.content;
     }
@@ -363,6 +380,11 @@ export const APPROVAL_TOOLS = new Set([
   "move_file",
   "apply_patch",
   "run_command",
+  /*
+   * 生图是**按张付费**（每张 100 积分），且不可撤销：点了就扣。
+   * 花钱的事必须发生在用户眼皮底下 —— 先弹审批，用户点了「允许」才真的调用。
+   */
+  "generate_image",
 ]);
 
 /** 桌面端技能 chip 的固定前缀：命中时该回合按完全访问执行，技能不受会话权限模式约束。 */
@@ -1174,6 +1196,10 @@ export class AgentRuntime {
     lastWriteAt: number;
     lastLength: number;
     chain: Promise<void>;
+    /** 正在写盘：期间到达的增量只置脏标记，不排队 */
+    writing: boolean;
+    /** 有比上次写盘更新的内容待落盘 */
+    dirty: boolean;
   } | null = null;
   private partialRound = 0;
   /** 回合结束后仍在写的后台任务（标题生成等）；用于避免过早关闭会话文件 */
@@ -1744,7 +1770,9 @@ export class AgentRuntime {
     turnId: string | null,
     stale: boolean,
     hookReason?: string,
+    signal?: AbortSignal,
   ): Promise<ApprovalDecision> {
+    if (signal?.aborted) return { approved: false };
     if (turnId) {
       await session.appendApprovalRequested({
         turnId,
@@ -1756,7 +1784,7 @@ export class AgentRuntime {
       });
       await session.flush();
     }
-    if (this.turnAbort?.signal.aborted) return { approved: false };
+    if (this.turnAbort?.signal.aborted || signal?.aborted) return { approved: false };
     const handle = this.registerApproval({
       callId: call.id,
       sessionId: session.id,
@@ -1768,7 +1796,16 @@ export class AgentRuntime {
       ...(stale ? { stale: true } : {}),
       ...(hookReason ? { hookReason } : {}),
     });
-    return handle.wait;
+    return this.waitForApproval(handle, signal);
+  }
+
+  private async waitForApproval(handle: ApprovalHandle, signal?: AbortSignal): Promise<ApprovalDecision> {
+    if (!signal) return handle.wait;
+    const cancel = () => handle.settle(false, "abort");
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) cancel();
+    try { return await handle.wait; }
+    finally { signal.removeEventListener("abort", cancel); }
   }
 
   /**
@@ -1865,7 +1902,9 @@ export class AgentRuntime {
     input: unknown,
     denial: SandboxDenial,
     turnId: string | null,
+    signal?: AbortSignal,
   ): Promise<boolean> {
+    if (signal?.aborted) return false;
     const sandboxEscape = {
       command: String((input as { command?: unknown } | null)?.command ?? ""),
       detail: denial.evidence,
@@ -1880,7 +1919,7 @@ export class AgentRuntime {
       });
       await session.flush();
     }
-    if (this.turnAbort?.signal.aborted) return false;
+    if (this.turnAbort?.signal.aborted || signal?.aborted) return false;
     const handle = this.registerApproval({
       callId: escapeCallId,
       sessionId: session.id,
@@ -1889,7 +1928,7 @@ export class AgentRuntime {
       input,
       sandboxEscape,
     });
-    const decision = await handle.wait;
+    const decision = await this.waitForApproval(handle, signal);
     return decision.approved;
   }
 
@@ -1904,7 +1943,9 @@ export class AgentRuntime {
     input: unknown,
     turnId: string | null,
     run: (sandbox: "enforce" | "bypass") => Promise<ToolResult>,
+    signal?: AbortSignal,
   ): Promise<ToolResult> {
+    signal?.throwIfAborted();
     const first = await run("enforce");
     if (!first.sandboxDenial || first.sandboxDenial.kind === "unknown_denied") return first;
     const escapeCallId = `${call.id}:outside`;
@@ -1915,6 +1956,7 @@ export class AgentRuntime {
       input,
       first.sandboxDenial,
       turnId,
+      signal,
     );
     if (!approved) {
       await session.appendApproval(escapeCallId, tool, input, false, {
@@ -1923,6 +1965,7 @@ export class AgentRuntime {
       });
       return first;
     }
+    signal?.throwIfAborted();
     const retried = await run("bypass");
     await session.appendApproval(escapeCallId, tool, input, retried.ok, {
       ...(turnId ? { turnId } : {}),
@@ -2338,6 +2381,11 @@ export class AgentRuntime {
     return this.providers;
   }
 
+  /** Public answer only; never expose the draft's reasoning or checkpoint metadata. */
+  get publicDraftText(): string {
+    return this.partialDraft?.content ?? "";
+  }
+
   get current(): SessionStore | null {
     return this.currentSession;
   }
@@ -2361,6 +2409,32 @@ export class AgentRuntime {
   }
 
   /** 最近的提示词轨迹（旧 → 新）；无会话时为空数组。 */
+  /**
+   * 内存诊断：各旁路模块当前驻留量。
+   *
+   * 这些容器都是「按会话累积」的，长对话 + 多会话时最容易出问题，
+   * 但光看 heapUsed 分不清是谁。这里逐个报出来。
+   */
+  getMemoryStats(): Record<string, unknown> {
+    return {
+      promptTrajectory: this.promptTrajectory.stats(),
+      shrinkSpills: this.shrinkSpills.size,
+      snapshotStores: this.snapshotStores.size,
+      mutatedPaths: this.mutatedPaths.size,
+      memoryCursors: this.memoryCursors.size,
+      memoryPendingTurns: this.memoryPendingTurns.size,
+      cacheReadEvidence: this.cacheReadEvidence.size,
+      toolOutcomes: this.toolOutcomes.size,
+      emittedCacheStates: this.emittedCacheStates.size,
+      providerRequestMeta: this.providerRequestMeta.size,
+      earlyToolRuns: this.earlyToolRuns.size,
+      jobSessions: this.jobSessions.size,
+      liveSubagents: this.liveSubagents.size,
+      toolCatalogCached: this.toolCatalog !== null,
+      rawToolsCached: this.rawToolsCache !== null,
+    };
+  }
+
   getPromptTrajectory(limit = 20): PromptTrajectoryEntry[] {
     const sessionId = this.currentSession?.id;
     return sessionId ? this.promptTrajectory.list(sessionId, limit) : [];
@@ -2620,6 +2694,26 @@ export class AgentRuntime {
     this.chatMode = recovery.mode;
     this.agentProfile = recovery.agentProfile;
     this.harnessArchitecture = recovery.harnessArchitecture;
+    /*
+     * 恢复会话自己的模型选择。
+     *
+     * 模型是会话级的：A 会话用 deepseek、B 会话用 glm，切回来要各是各的。
+     * 以前这里没恢复，切回来还挂着上一个会话的模型，于是只能在 server 侧
+     * 用「把当前模型同步给所有会话」打补丁 —— 那正是「换一个对话，
+     * 另一个对话的模型也跟着变」的来源。
+     * provider 已被删除时保持现状（setModel 内部会抛，这里吞掉）。
+     */
+    if (recovery.providerId) {
+      try {
+        if (recovery.model) {
+          await this.setModel(recovery.providerId, recovery.model);
+        } else {
+          await this.setActiveProvider(recovery.providerId);
+        }
+      } catch {
+        /* provider 已被删除：保持当前配置，别把切会话搞挂 */
+      }
+    }
     this.turnChatMode = null;
     this.usageAnchor = recovery.lastUsageAnchor;
     this.lastErrorMessage = recovery.lastError;
@@ -2661,8 +2755,17 @@ export class AgentRuntime {
     this.notifyModelSwitch(before, { providerId, model: modelId }, "user");
   }
 
-  /** 只切换当前激活的服务商（不改它的模型 id）。 */
-  setActiveProvider(providerId: string): void {
+  /**
+   * 只切换当前激活的服务商（不改它的模型 id）。
+   *
+   * 必须落盘到**当前会话**的 session_settings：模型是会话级设置，A 会话用混元、
+   * B 会话用 Kimi，切回来要各是各的。以前这里不落盘，切走再切回就只能沿用
+   * 全局 settings.providerId，于是「换个对话，另一个对话的模型也跟着变」。
+   *
+   * 返回 Promise 让调用方（PUT /session/model）能等落盘完成再回执；
+   * 落盘失败不影响这次切换本身（内存里已经切好了）。
+   */
+  async setActiveProvider(providerId: string): Promise<void> {
     const provider = this.providers.find((item) => item.id === providerId);
     if (!provider) throw new Error(`Unknown provider: ${providerId}`);
     if (provider.enabled === false) throw new Error(`Provider is disabled: ${providerId}`);
@@ -2672,6 +2775,7 @@ export class AgentRuntime {
     this.syncNativeReplay();
     this.cancelWarmupCompaction();
     this.cancelIdleTimers(); // 换端点 = 换缓存分片，旧保活计划作废
+    await this.persistSessionSettings().catch(() => undefined);
     this.notifyModelSwitch(before, { providerId, model: provider.model }, "user");
   }
 
@@ -2721,6 +2825,20 @@ export class AgentRuntime {
       this.providers.find((item) => item.enabled !== false) ??
       this.providers[0];
     return active?.id ?? "";
+  }
+
+  /**
+   * 当前生效的模型 id（与 activeProviderId 同一套回退规则）。
+   *
+   * 给 GET /session 用：前端切会话后要按**会话自己**的模型刷新模型胶囊，
+   * 不能沿用全局 settings.providerId。没配任何模型时返回空串，不抛错。
+   */
+  get activeModelId(): string {
+    const active =
+      this.providers.find((item) => item.id === this.providerId && item.enabled !== false) ??
+      this.providers.find((item) => item.enabled !== false) ??
+      this.providers[0];
+    return active?.model ?? "";
   }
 
   /** 设置思考强度；传空表示回到服务商默认（不下发 reasoning_effort）。 */
@@ -3526,6 +3644,12 @@ export class AgentRuntime {
     documents?: ToolDocument[],
     /** 直接插话模式：回合进行中时入队后立即中止当前回合，把这条提到队首马上执行 */
     interrupt = false,
+    /**
+     * 重新生成：会话末尾**已经**是这条用户消息（重试时原地截断保留了它），
+     * 不要再写一遍，也不要再打新检查点 —— 直接用现有的这条消息重新跑一轮。
+     * 不这么做就会出现「我点重试，我自己发的话被删掉又重新出现」。
+     */
+    reuseLastUser = false,
   ): Promise<void> {
     const session = this.currentSession;
     if (!session) throw new Error("No active session. Create a session first.");
@@ -3560,7 +3684,7 @@ export class AgentRuntime {
       }
       return;
     }
-    await this.runPrompt(session, text, queueId, attachments, documentAttachments);
+    await this.runPrompt(session, text, queueId, attachments, documentAttachments, reuseLastUser);
     while (this.promptQueue.length) {
       // 关停期间不启动下一轮；队列条目留在文件里，下次启动恢复为待发送
       if (this.shuttingDown) break;
@@ -3646,6 +3770,9 @@ export class AgentRuntime {
       lastWriteAt: 0,
       lastLength: 0,
       chain: Promise.resolve(),
+      /* 写盘合并状态：同一时刻只有一次写在飞，期间只置脏标记 */
+      writing: false,
+      dirty: false,
     };
   }
 
@@ -3660,16 +3787,48 @@ export class AgentRuntime {
     if (now - draft.lastWriteAt < 1_000 && length - draft.lastLength < 2_048) return;
     draft.lastWriteAt = now;
     draft.lastLength = length;
+
+    /*
+     * 关键：不排队，只标记「有更新的内容待写」。
+     *
+     * 以前每触发一次节流就往 chain 上追加一个写任务，并捕获当时的完整快照。
+     * 写盘要走 fsync（实测单次 3.5ms，Windows 上偶尔 10-34ms），而思考增量
+     * 每秒能来几百条 —— 写盘速度比生成慢 350 倍，快照在 chain 里无限堆积：
+     * 积压 334 个 × 每个 674KB 全文副本 = 200MB+ 纯垃圾，而且每份还要各自
+     * stringify。实测现场就是「事件停了、消息停了、heap 却从 42MB 涨到 910MB」。
+     *
+     * 半截检查点的语义是「崩溃后能恢复到写到的位置」，中间那些快照全都没用，
+     * 只有最新的有意义。所以改成：正在写就只置脏标记，写完再看要不要补一次。
+     */
+    draft.dirty = true;
+    if (draft.writing) return;
+    this.flushPartialDraft(draft);
+  }
+
+  /**
+   * 把当前草稿落盘。同一时刻只有一次写在飞；期间到达的增量只置脏标记，
+   * 写完后再补一次（拿到的是那时最新的内容，不是排队时的旧快照）。
+   */
+  private flushPartialDraft(draft: NonNullable<AgentRuntime["partialDraft"]>): void {
+    if (draft.writing) return;
+    if (!draft.dirty) return;
+    draft.dirty = false;
+    draft.writing = true;
     const snapshot = { content: draft.content, reasoning: draft.reasoning };
-    draft.chain = draft.chain
-      .then(() =>
-        draft.session.writePartial({
-          turnId: draft.turnId,
-          round: draft.round,
-          ...snapshot,
-        }),
-      )
-      .catch(() => undefined);
+    draft.chain = draft.session
+      .writePartial({
+        turnId: draft.turnId,
+        round: draft.round,
+        ...snapshot,
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        draft.writing = false;
+        // 写盘期间又来了增量：补一次（合并成一次写，而不是排队 N 次）
+        if (draft.dirty && this.partialDraft === draft) {
+          this.flushPartialDraft(draft);
+        }
+      });
   }
 
   /** 一轮模型调用已完整落盘，删除临时检查点。 */
@@ -3704,6 +3863,8 @@ export class AgentRuntime {
     queuedId?: string,
     images?: ToolImage[],
     documents?: ToolDocument[],
+    /** 末尾已经是这条用户消息：不重复写消息、不打新检查点，直接重新生成 */
+    reuseLastUser = false,
   ): Promise<void> {
     // 先置位再 await：避免运行中的第二个 prompt 在 appendMessage 窗口里并发开跑
     this.turnAbort = new AbortController();
@@ -3768,7 +3929,15 @@ export class AgentRuntime {
       // 本回合的可回滚点（对应用户消息之前的状态）：必须打在 turn_start 之前 ——
       // 若打在之后，回滚派生的会话会带一个孤立 turn_start，switchSession 的崩溃
       // 恢复会把它重放成一条假用户消息并报「上次生成被中断」，回滚结果直接被污染。
-      const turnCheckpoint = await this.writeTurnCheckpoint(session, turnId, text);
+      /*
+       * reuseLastUser（重试重新生成）：不要再打新检查点。
+       * 末尾这条 user 消息之前那个检查点就是本轮的锚点，沿用它；
+       * 若这里照常打点，新点会落在 user 消息之后 —— 下次再点重试，
+       * 截断就把用户自己的提问也删了。
+       */
+      const turnCheckpoint = reuseLastUser
+        ? (session.checkpoints.at(-1) ?? null)
+        : await this.writeTurnCheckpoint(session, turnId, text);
       turnCheckpointId = turnCheckpoint?.id;
       turnCheckpointHasSnapshot = Boolean(turnCheckpoint?.hasSnapshot);
       if (!turnCheckpointId) {
@@ -3786,12 +3955,15 @@ export class AgentRuntime {
         model: provider.model,
         approvalMode: this.turnApprovalMode ?? this.approvalMode,
       });
-      await session.appendMessage({
-        role: "user",
-        content: text,
-        ...(images?.length ? { images } : {}),
-        ...(documents?.length ? { documents } : {}),
-      });
+      // reuseLastUser：末尾已经是这条提问，再写一遍就成了两条一样的消息
+      if (!reuseLastUser) {
+        await session.appendMessage({
+          role: "user",
+          content: text,
+          ...(images?.length ? { images } : {}),
+          ...(documents?.length ? { documents } : {}),
+        });
+      }
       await session.flush();
       // 附件路径（文件/文件夹）登记为本回合可读根：工作区外也允许只读工具直接打开
       this.turnReadRoots = collectAttachmentRoots(session.effectiveMessages);
@@ -5876,6 +6048,7 @@ export class AgentRuntime {
     // 只读并行分支也必须注入联网工具：web_fetch 在 READ_ONLY_PARALLEL_TOOLS 里，
     // 漏注入会让模型拿到 "Web fetch is not available."（而不是真正抓取失败）。
     const webTools = this.webToolsForTurn(session);
+    const imageTools = this.imageToolsForTurn(session, call.id);
     let result = await executeTool(tool, input, session.cwd, {
       allowOutsideWorkspace,
       extraReadRoots: this.turnReadRoots,
@@ -5887,10 +6060,12 @@ export class AgentRuntime {
       // 批量读复用已读区间：整份读过的文件只回一行占位
       readCoverage: (target) =>
         this.loopGuard.fullyCovered(session.cwd, messages, target, allowOutsideWorkspace),
-      hostToolBridge: (bridgeTool, bridgeArgs) =>
-        this.runCodeHostTool(session, call.id, bridgeTool, bridgeArgs),
+      hostToolBridge: (bridgeTool, bridgeArgs, signal) =>
+        this.runCodeHostTool(session, call.id, bridgeTool, bridgeArgs, signal),
       ...(webTools.search ? { webSearch: webTools.search } : {}),
       ...(webTools.fetch ? { webFetch: webTools.fetch } : {}),
+      ...(imageTools.imageGenerate ? { imageGenerate: imageTools.imageGenerate } : {}),
+      ...(imageTools.imageProgress ? { imageProgress: imageTools.imageProgress } : {}),
     });
     if (result.usage) {
       const sideProvider = this.activeProviderOrNull();
@@ -5965,6 +6140,10 @@ export class AgentRuntime {
       truncated: result.truncated ?? output.length > 20000,
       ...(result.spilled ? { spilled: result.spilled } : {}),
       ...(result.images?.length ? { images: result.images } : {}),
+      // 生图按张计费，不消耗 token：把这笔钱报给前端累加进「已用积分」
+      ...(typeof result.credits === "number" && result.credits > 0
+        ? { credits: result.credits }
+        : {}),
     });
     this.emit({ type: "tool_finished", sessionId: session.id, callId: call.id, ok: result.ok });
     return {
@@ -8273,7 +8452,9 @@ export class AgentRuntime {
     parentCallId: string,
     tool: "write_file" | "edit_file" | "delete_file" | "move_file" | "multi_edit" | "run_command",
     args: Record<string, unknown>,
+    signal: AbortSignal,
   ): Promise<{ ok: boolean; output: string }> {
+    signal.throwIfAborted();
     const approvalMode = this.turnApprovalMode ?? this.approvalMode;
     const allowOutsideWorkspace = approvalMode === "full";
     const chatMode = this.turnChatMode ?? this.chatMode;
@@ -8345,6 +8526,8 @@ export class AgentRuntime {
         commandRisk,
         turnId,
         false,
+        undefined,
+        signal,
       );
       approved = forceDecision.approved;
       await session.appendApproval(call.id, tool, args, approved, (turnId ? { turnId } : {}));
@@ -8379,6 +8562,8 @@ export class AgentRuntime {
           risk,
           turnId,
           false,
+          undefined,
+          signal,
         );
         approved = decision.approved;
         await session.appendApproval(call.id, tool, args, approved, (turnId ? { turnId } : {}));
@@ -8405,7 +8590,7 @@ export class AgentRuntime {
       (sandbox) =>
         executeTool(tool, args, session.cwd, {
           allowOutsideWorkspace,
-          signal: this.turnAbort?.signal,
+          signal,
           vision: this.toolVisionEnabled(),
           shrinkImage: this.imageShrinker(),
           sandbox,
@@ -8413,6 +8598,7 @@ export class AgentRuntime {
           sessionSearch: this.sessionSearchScope(session),
           // 不把宿主桥再传下去：防止 run_code → run_code 的递归
         }),
+      signal,
     );
     if (result.ok) await this.noteMutatedPath(session, tool, args);
     if (result.ok && reviewCaptures.length) {
@@ -9241,6 +9427,7 @@ export class AgentRuntime {
       this.turnAbort?.signal,
     );
     const webTools = this.webToolsForTurn(session);
+    const imageTools = this.imageToolsForTurn(session, call.id);
     let result = await this.runToolWithSandboxEscape(
       session,
       call,
@@ -9261,10 +9448,12 @@ export class AgentRuntime {
           readCoverage: (target) =>
             this.loopGuard.fullyCovered(session.cwd, messages, target, allowOutsideWorkspace),
           // run_code 的 meow.write/edit/multiEdit/run 走宿主审批链（同一次调用内可多次触发）
-          hostToolBridge: (bridgeTool, bridgeArgs) =>
-            this.runCodeHostTool(session, call.id, bridgeTool, bridgeArgs),
+          hostToolBridge: (bridgeTool, bridgeArgs, signal) =>
+            this.runCodeHostTool(session, call.id, bridgeTool, bridgeArgs, signal),
           ...(webTools.search ? { webSearch: webTools.search } : {}),
           ...(webTools.fetch ? { webFetch: webTools.fetch } : {}),
+          ...(imageTools.imageGenerate ? { imageGenerate: imageTools.imageGenerate } : {}),
+          ...(imageTools.imageProgress ? { imageProgress: imageTools.imageProgress } : {}),
           sandbox,
         }),
     );
@@ -9527,13 +9716,18 @@ export class AgentRuntime {
     messages: ChatMessage[],
     message: Extract<ChatMessage, { role: "tool" }>,
   ): Promise<Extract<ChatMessage, { role: "tool" }>> {
-    // 工具携带的图片/文档只回传当轮请求：base64 落盘会让会话文件膨胀几个数量级
-    const persisted =
-      message.images || message.documents
-        ? { ...message, images: undefined, documents: undefined }
-        : message;
+    /*
+     * 落盘时**保留**图片/文档，交给 appendMessage 走资产管线：
+     * 它会把 base64 写进 sessions/assets/<sessionId>/，JSONL 里只留 imageRefs
+     * （见 session-store 的 stripMessageAssets / persistAssets）。
+     *
+     * 以前这里直接 `{ ...message, images: undefined }` 再落盘，等于把整套资产
+     * 管线绕过去了 —— 后果是：工具行和会话结尾的图**只在当轮内存里存在**，
+     * 一旦刷新或切换会话（从磁盘重建时间线）就整段消失，只剩一句「工具调用」。
+     * 担心会话文件膨胀是对的，但解法是"引用落盘"，不是"把图丢掉"。
+     */
     try {
-      await session.appendMessage(persisted);
+      await session.appendMessage(message);
       await session.flush();
     } catch (error) {
       // 已经执行的副作用不能因为一次落盘失败就从上下文里消失：那会让模型以为工具没跑过并重复执行。
@@ -9898,6 +10092,56 @@ export class AgentRuntime {
   }
 
   /** 按当前 provider 构造本轮网页工具；web_fetch 本地始终可用。 */
+  private imageToolsForTurn(
+    session: SessionStore,
+    callId: string,
+  ): {
+    imageGenerate?: ToolRunOptions["imageGenerate"];
+    imageProgress?: (percent: number) => void;
+  } {
+    /*
+     * 生图用哪个 provider 的地址与令牌。
+     *
+     * 注意这里**不能**简单用 activeProviderOrNull()：设置里的 providerId 可能指向
+     * 一条已被删除的模型（比如切过节点后云端列表变了），此时 activeProvider 会
+     * 悄悄回退到列表第一条 —— 而对话侧却报「未配置模型」。两边不一致会让人
+     * 以为「生图没走我选的节点」。
+     *
+     * 这里显式优先挑带 apiKey 的、且优先选和对话同一个 baseUrl 的条目：
+     * 图像模型和对话模型走同一个网关，地址必须一致。
+     */
+    const configured = this.providers.find((item) => item.id === this.providerId);
+    const provider =
+      (configured?.apiKey ? configured : undefined) ??
+      this.providers.find((item) => item.enabled !== false && item.apiKey) ??
+      this.providers.find((item) => item.apiKey);
+    if (!provider?.apiKey) return {};
+    // 图像模型按预设表调用：地址/令牌与对话模型同一套，路径换成 /images/generations
+    return {
+      imageGenerate: (request, signal) =>
+        generateImages(provider.baseUrl, provider.apiKey!, request, {
+          signal,
+          workspace: session.cwd,
+          onProgress: request.onProgress,
+          /*
+           * provider 上的额外请求头必须原样带上（x-client-ip 等）。
+           * 漏了它，走凌汐节点时会被网关在本地直接拒掉：
+           * HTTP 200 + code 40301「无法识别访问来源」，请求根本到不了上游 ——
+           * 表现就是「一瞬间就失败、后台一条调用记录都没有」。
+           */
+          ...(provider.extraHeaders ? { extraHeaders: provider.extraHeaders } : {}),
+        }),
+      imageProgress: (percent) =>
+        this.emit({
+          type: "image_gen_progress",
+          sessionId: session.id,
+          callId,
+          percent: Math.min(100, Math.max(0, Math.round(percent))),
+          model: DEFAULT_IMAGE_MODEL,
+        }),
+    };
+  }
+
   private webToolsForTurn(session: SessionStore): {
     search?: (query: string, signal?: AbortSignal) => Promise<WebSearchResult>;
     fetch?: (url: string, signal?: AbortSignal) => Promise<WebFetchOutcome>;

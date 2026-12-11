@@ -343,6 +343,10 @@
     "tokens": "사용한 Token",
     "time": "대화 시간",
     "creditsUsed": "{{value}} 사용",
-    "creditsHint": "이번 턴에 사용한 크레딧"
+    "creditsHint": "이번 턴에 사용한 크레딧",
+    "deleteDialogTitle": "이 턴을 삭제할까요?",
+    "deleteDialogDesc": "이 턴의 질문과 답변이 삭제됩니다. 대화 자체와 다른 턴은 그대로 남습니다. 되돌릴 수 없습니다.",
+    "cancel": "취소",
+    "deleteConfirm": "턴 삭제"
   }
 }

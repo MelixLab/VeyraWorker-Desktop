@@ -42,6 +42,14 @@ import {
   type SessionSearchHit,
 } from "./session-search.js";
 import { formatWebSearchResult, type WebSearchResult } from "./web-search.js";
+import {
+  DEFAULT_IMAGE_MODEL,
+  IMAGE_MODELS,
+  imageModelById,
+  imageModelLabel,
+  imageModelPriceLine,
+  type ImageGenerateResult,
+} from "./image-models.js";
 import type { WebFetchOutcome } from "./web-fetch.js";
 import { classifySandboxDenial } from "./sandbox/denial.js";
 import { getSandboxSettings } from "./sandbox/policy.js";
@@ -893,6 +901,41 @@ export const toolDefinitions: ToolDefinition[] = [
   {
     type: "function",
     function: {
+      name: "generate_image",
+      description:
+        `AI 文生图：把画面描述变成图片。**按张计费：${imageModelPriceLine()}**（每多一张多扣一次，不可撤销）。` +
+        "只在用户明确要图时调用；调用前会弹审批让用户确认这笔花费，用户拒绝就不要重试。" +
+        "prompt 写清主体、构图、光线、色调、风格和画幅；" +
+        "n 是张数，默认 1，最多 4 —— **不要自作主张生成多张**，用户没说要几张就只给 1 张。" +
+        "aspect 按用户意图选（横图 16:9 / 竖图 9:16 / 方图 1:1），没说就 1:1。" +
+        "模型只能从预设里选，省略则用默认。",
+      parameters: {
+        type: "object",
+        properties: {
+          prompt: {
+            type: "string",
+            description:
+              "画面描述。写清主体、动作、构图、光线方向与时段、主色调、风格、画幅。",
+          },
+          n: { type: "integer", description: "生成张数，默认 1，最多 4。每张单独计费。" },
+          model: {
+            type: "string",
+            description: `图像模型，只能从预设里选：${IMAGE_MODELS.map((m) => m.id).join(" / ")}。缺省用 ${DEFAULT_IMAGE_MODEL}。`,
+          },
+          aspect: {
+            type: "string",
+            description:
+              "画幅比例，如 1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 21:9。缺省 1:1。用户提到横图、竖图、宽幅、海报时按需指定。",
+          },
+        },
+        required: ["prompt"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "apply_patch",
       description:
         "Apply a Codex-style patch with *** Begin Patch / *** Update File / *** Add File / *** Delete File and @@ hunks. All hunks must match or nothing is written.",
@@ -1282,6 +1325,20 @@ export type ToolRunOptions = {
   webSearch?: (query: string, signal?: AbortSignal) => Promise<WebSearchResult>;
   /** 网页抓取：DeepSeek 走官方 Fetch API，其余走本地 HTTP。 */
   webFetch?: (url: string, signal?: AbortSignal) => Promise<WebFetchOutcome>;
+  /**
+   * 文生图宿主调用：由 runtime 注入当前 provider 的地址与令牌。
+   * 缺省 = 当前会话没有接入图像模型，工具返回明确的不可用提示。
+   */
+  imageGenerate?: (request: {
+    prompt: string;
+    n: number;
+    model: string;
+    /** 画幅比例（1:1 / 16:9 …），由 runtime 换算成上游的 size */
+    aspect?: string;
+    onProgress?: (percent: number) => void;
+  }, signal?: AbortSignal) => Promise<ImageGenerateResult>;
+  /** 生图进度：runtime 注入后经工具调用发到前端，画粉色光晕百分比 */
+  imageProgress?: (percent: number) => void;
   /** 后台任务管理器（桌面端走 job-host，CLI/测试走本地子进程） */
   jobs?: JobManager;
   /** 跨会话检索：root 会话目录与要排除的当前会话 id（runtime 注入）。 */
@@ -1477,6 +1534,68 @@ export async function executeTool(
           ...(degraded.truncated || result.truncated ? { truncated: true } : {}),
           ...(degraded.spilled ? { spilled: degraded.spilled } : {}),
         };
+      }
+      case "generate_image": {
+        const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
+        if (!prompt) return { ok: false, output: 'generate_image requires a non-empty "prompt".' };
+        const rawN = Number(args.n ?? 1);
+        const n = Math.min(4, Math.max(1, Number.isFinite(rawN) ? Math.floor(rawN) : 1));
+        const wanted = typeof args.model === "string" ? args.model.trim() : "";
+        if (wanted && !imageModelById(wanted)) {
+          return {
+            ok: false,
+            output: `没有「${wanted}」这个图像模型。可用：${IMAGE_MODELS.map((m) => m.id).join("、")}。省略 model 用默认的 ${DEFAULT_IMAGE_MODEL}。`,
+          };
+        }
+        const model = wanted || DEFAULT_IMAGE_MODEL;
+        if (!options.imageGenerate) {
+          return {
+            ok: false,
+            output: "当前环境没有接入图像模型（这条会话不支持文生图）。直接告诉用户这个能力不可用，不要重试。",
+          };
+        }
+        try {
+          const rawAspect = typeof args.aspect === "string" ? args.aspect.trim() : "";
+          const aspect = /^\d{1,2}:\d{1,2}$/.test(rawAspect) ? rawAspect : undefined;
+          const result = await options.imageGenerate(
+            { prompt, n, model, ...(aspect ? { aspect } : {}), onProgress: options.imageProgress },
+            signal,
+          );
+          if (!result.ok || !result.images.length) {
+            return { ok: false, output: `生成图片失败：${result.error ?? "上游没有返回图片"}` };
+          }
+          /*
+           * 按张计费：每张 × 单价。上游响应头 x-lx-cost 更权威，但它可能因为
+           * 免费额度返回 0（这时单价仍然该算给用户看），所以优先用响应头，
+           * 没有就按预设单价 × 实际张数。
+           */
+          const preset = imageModelById(model);
+          const perImage = preset?.perImageCredits ?? 0;
+          const headerCredits = Number(result.cost?.credits);
+          const charged =
+            Number.isFinite(headerCredits) && headerCredits > 0
+              ? headerCredits
+              : perImage * result.images.length;
+
+          const cost = charged > 0 ? `本次消耗 ${charged} 积分` : "";
+          const balance = result.cost?.balance ? `，余额 ${result.cost.balance}` : "";
+          return {
+            ok: true,
+            ...(charged > 0 ? { credits: charged } : {}),
+            output:
+              `已生成 ${result.images.length} 张图片（${imageModelLabel(model)}），已落盘到：\n` +
+              result.images.map((image) => image.path).join("\n") +
+              `（相对工作区：${result.images.map((image) => image.rel).join("、")}）` +
+              `${cost}${balance}。` +
+              "图片已作为图片消息回给你——看得见就认真看图再决定要不要改 prompt 重画；看不见就如实说明。",
+            images: result.images.map((image) => ({
+              data: image.b64,
+              mimeType: image.mime,
+            })),
+          };
+        } catch (error) {
+          return { ok: false, output: `生成图片失败：${error instanceof Error ? error.message : String(error)}` };
+        }
       }
       case "list_dir":
         return await listDir(

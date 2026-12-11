@@ -1,0 +1,94 @@
+/* Mobile adaptation of the desktop Work UI. Reuses the theme tokens and the desktop
+ * component class names; only the shell geometry changes (rail → bottom nav,
+ * conversation column → drawer, content panel → full screen). */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg-root); color: var(--fg); font-family: var(--font-sans); font-size: var(--fs-base); line-height: var(--lh-normal); -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, textarea, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1,h2,h3,p,pre,figure,blockquote { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 1px solid var(--ring); outline-offset: 2px; }
+
+.mw-root { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-root); }
+.mw-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); position: relative; }
+
+/* 标题栏：直接复用桌面 .mc-titlebar（同一高度、同一品牌区、同一 --bg-chrome）。
+   桌面右上角是窗口按钮，手机换成账号头像 + 设置入口。 */
+.mw-titlebar { gap: 8px; padding-left: 8px; padding-right: 8px; padding-top: env(safe-area-inset-top); height: calc(48px + env(safe-area-inset-top)); }
+.mw-titlebar .mc-titlebar__brand { flex: 1; min-width: 0; }
+.mw-titlebar__right { display: flex; align-items: center; gap: 4px; }
+.mw-menu { flex: none; }
+
+/* Chat header: reuse desktop .mc-header geometry, shrink for phone width. */
+.mw-chatheader .mc-header__bar { min-height: 42px; padding: 4px clamp(10px, 3vw, 20px); }
+.mw-chatheader .mc-header__name { font-size: var(--fs-base); }
+
+.notice { padding: 6px clamp(10px, 3vw, 20px); background: var(--danger-surface); color: var(--danger); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.mw-context { display: flex; flex-direction: column; gap: 8px; padding: 8px clamp(10px, 3vw, 20px); background: var(--bg-panel); color: var(--fg-subtle); }
+.mw-context small { font-size: var(--fs-sm); }
+.mw-context .mc-btn { align-self: flex-start; min-height: 40px; }
+
+/* Message stream: desktop .mc-stream rules apply; compact the inner padding. */
+.mw-streamwrap { flex: 1; min-height: 0; }
+.mw-stream { padding: 10px clamp(10px, 3vw, 20px) 6px; overscroll-behavior: contain; }
+.mw-stream .mc-stream__inner { min-height: 100%; }
+.mw-stream .mc-turn + .mc-turn { margin-top: 14px; }
+.mw-stream .mc-turn__body > * + * { margin-top: 12px; }
+.mw-stream .mc-assistant { display: flex; gap: 8px; }
+.mw-stream .mc-assistant > img { margin-top: 4px; }
+.mw-stream img { max-width: 100%; height: auto; }
+.mw-stream pre, .mw-stream table { max-width: 100%; overflow: auto; padding: 8px; background: var(--surface); border-radius: var(--radius-sm); }
+.mw-stream table { display: block; }
+.mw-stream .mc-toolrow__head { max-width: 100%; }
+.mw-stream .mc-statusline { padding-top: 4px; }
+
+/* Composer: reuse .mc-composer visuals, adapt bar to a single row. */
+.mw-main .mc-composerwrap { padding: 6px clamp(10px, 3vw, 20px) calc(8px + env(safe-area-inset-bottom)); }
+.mw-main .mc-composer { border-radius: var(--radius-lg); }
+.mw-main .mc-composer__input { width: 100%; min-height: 44px; max-height: 30vh; resize: none; }
+.mw-main .mc-composer__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; }
+.mw-main .mc-composer__model, .mw-main .mc-composer__effort { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-subtle); font-size: var(--fs-sm); padding: 0 8px; }
+.mw-main .mc-sendbtn { min-width: 44px; min-height: 44px; }
+.mw-busy { display: block; padding: 2px clamp(10px, 3vw, 20px); color: var(--fg-subtlest); font-size: var(--fs-xs); }
+
+/* Bottom rail: the desktop icon set with labels, replacing the left rail. */
+.mc-rail--mobile { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: space-around; width: 100%; min-height: calc(56px + env(safe-area-inset-bottom)); padding: 4px 8px env(safe-area-inset-bottom); background: var(--bg-chrome); border-top: 1px solid var(--border); gap: 4px; }
+.mc-rail--mobile .mc-rail__btn { flex: 1; display: flex; flex-direction: column; gap: 2px; width: auto; height: 48px; border-radius: var(--radius-sm); font-size: var(--fs-xs); }
+.mc-rail--mobile .mc-rail__btn::after { content: attr(aria-label); font-size: var(--fs-xs); }
+.mc-rail--mobile .mc-rail__btn[data-active="true"] { color: var(--fg); }
+/* 桌面端在手机上不可用的入口：只占位，不可点，视觉上压暗 */
+.mc-rail--mobile .mc-rail__btn--inert { opacity: 0.35; cursor: default; }
+
+/* Conversation drawer: the desktop .mc-convpanel becomes a slide-in sheet. */
+.mw-drawer { position: fixed; inset: 0; z-index: 60; display: flex; }
+.mw-drawer__scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.55); }
+.mw-drawer__panel { position: relative; z-index: 1; display: flex; flex-direction: column; width: min(86vw, 340px); height: 100dvh; background: var(--bg-panel); box-shadow: var(--shadow-lg); animation: mw-slide 160ms var(--ease); }
+@keyframes mw-slide { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .mw-drawer__panel { animation: none; } }
+.mw-drawer .mc-header__bar { min-height: 48px; padding: 4px 12px; padding-top: calc(4px + env(safe-area-inset-top)); }
+.mw-drawer .mc-convpanel { flex: 1; min-height: 0; }
+.mw-drawer .mc-convpanel__rowbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--fg-subtle); text-align: left; }
+.mw-drawer .mc-convpanel__rowbtn[data-active="true"] { background: var(--surface-hover); color: var(--fg); }
+.mw-drawer .mc-convpanel__itemname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); }
+.mw-drawer .mc-convpanel__itemtime { color: var(--fg-subtlest); font-size: var(--fs-xs); }
+.mw-drawer .mw-settings__note { padding: 8px 12px; }
+
+/* Settings sheet: grouped rows using the same identity + control classes. */
+.mw-settings { flex: 1; min-height: 0; overflow: auto; padding-bottom: 16px; }
+.mw-settings__body { display: flex; flex-direction: column; gap: 14px; padding: 14px clamp(10px, 3vw, 20px); }
+.mw-settings__group { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.mw-settings__label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--fg-subtle); }
+.mw-settings__identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mw-settings__identity > div { min-width: 0; }
+.mw-settings__group .mc-btn { min-height: 44px; }
+.mw-settings__model { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: var(--fs-sm); }
+.mw-settings__model select { max-width: 65%; min-height: 44px; padding: 0 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.mw-settings__note { color: var(--fg-subtlest); font-size: var(--fs-sm); line-height: var(--lh-normal); }
+.mw-settings__hint { color: var(--fg-subtlest); font-size: var(--fs-sm); }
+
+/* Phone-sized adjustments. */
+@media (max-height: 520px) {
+  .mw-chatheader { display: none; }
+  .mw-context small { display: none; }
+}

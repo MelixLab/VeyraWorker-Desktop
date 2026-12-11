@@ -227,6 +227,11 @@ fn forward_events(server: Arc<sidecar::ServerHandle>, app: tauri::AppHandle) {
 
     let client = reqwest::Client::new();
     let mut last_event_id: Option<String> = None;
+    /// 流式增量合并缓冲：key = "sessionId|type"，value = (累积文本, 首次时间, 原始事件)
+    let mut delta_buffer: std::collections::HashMap<
+        String,
+        (String, std::time::Instant, serde_json::Value),
+    > = std::collections::HashMap::new();
 
     loop {
         let url = format!("{}/event", server.url());
@@ -279,6 +284,78 @@ fn forward_events(server: Arc<sidecar::ServerHandle>, app: tauri::AppHandle) {
                             }
                             let joined = data.join("\n");
                             if let Ok(value) = serde_json::from_str::<serde_json::Value>(&joined) {
+                                /*
+                                 * 跨进程 IPC 是有限资源：每条事件一次 emit，
+                                 * 多任务并行时每秒能来几百条，WebView 主线程光是
+                                 * 处理 IPC 就占满了 —— 表现是界面整个卡死、F12 都唤不出来。
+                                 *
+                                 * 流式增量（assistant_delta / thinking_delta）按
+                                 * (sessionId, 类型) 合并：同一会话的连续增量拼成一条，
+                                 * 每 40ms 最多推一次。文本内容完全等价，只是少了中间帧。
+                                 */
+                                let now = std::time::Instant::now();
+                                let kind = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                                let is_delta =
+                                    kind == "assistant_delta" || kind == "thinking_delta";
+
+                                if is_delta {
+                                    let sid = value
+                                        .get("sessionId")
+                                        .and_then(|v| v.as_str())
+                                        .unwrap_or("")
+                                        .to_string();
+                                    let key = format!("{sid}|{kind}");
+
+                                    let entry = delta_buffer.entry(key).or_insert_with(|| {
+                                        (String::new(), now, value.clone())
+                                    });
+                                    // 累加文本
+                                    if let Some(delta) = value.get("delta").and_then(|v| v.as_str())
+                                    {
+                                        entry.0.push_str(delta);
+                                    }
+
+                                    let due = now.duration_since(entry.1)
+                                        >= std::time::Duration::from_millis(40);
+                                    if due {
+                                        let (text, _, base) = delta_buffer
+                                            .remove(&format!("{sid}|{kind}"))
+                                            .unwrap_or_else(|| (String::new(), now, value.clone()));
+                                        let mut merged = base;
+                                        if let Some(obj) = merged.as_object_mut() {
+                                            obj.insert(
+                                                "delta".to_string(),
+                                                serde_json::Value::String(text),
+                                            );
+                                        }
+                                        let _ = app.emit("veyra-event", merged);
+                                    }
+                                    continue;
+                                }
+
+                                /*
+                                 * 非增量事件：先把该会话积压的增量冲出去，保证顺序
+                                 * （message_complete 必须看到完整文本），再推这条。
+                                 */
+                                if let Some(sid) =
+                                    value.get("sessionId").and_then(|v| v.as_str()).map(str::to_string)
+                                {
+                                    for kind in ["assistant_delta", "thinking_delta"] {
+                                        let key = format!("{sid}|{kind}");
+                                        if let Some((text, _, base)) = delta_buffer.remove(&key) {
+                                            if !text.is_empty() {
+                                                let mut merged = base;
+                                                if let Some(obj) = merged.as_object_mut() {
+                                                    obj.insert(
+                                                        "delta".to_string(),
+                                                        serde_json::Value::String(text),
+                                                    );
+                                                }
+                                                let _ = app.emit("veyra-event", merged);
+                                            }
+                                        }
+                                    }
+                                }
                                 let _ = app.emit("veyra-event", value);
                             }
                         }
@@ -289,13 +366,31 @@ fn forward_events(server: Arc<sidecar::ServerHandle>, app: tauri::AppHandle) {
         });
 
         /*
-         * 断线后先确认后端还活着：node 进程可能已经崩了（读管道线程
-         * panic 导致子进程阻塞、被系统回收等）。在这里自愈，比等用户
-         * 发现「所有工具都超时」再手动重启要早得多。
+         * 断线后确认后端到底怎么了，分三种情况：
+         *  1. 进程没了 —— 崩溃/被回收，直接拉起；
+         *  2. 进程还在但不响应 —— 事件循环卡死（同步操作占死、管道写满阻塞、
+         *     内部死锁）。这时 is_alive 返回 true，只靠 ensure_alive 什么都不会做，
+         *     于是 SSE 永远连不上、前端一直转圈，用户看到「全局卡死」；
+         *  3. 后端其实没问题，只是这一条连接断了 —— 正常重连。
+         *
+         * 所以这里必须用 is_responsive 而不是 is_alive。
          */
-        if !server.is_alive() {
-            eprintln!("[event] 后端进程已退出，尝试自动重启");
-            server.ensure_alive();
+        if !server.is_responsive() {
+            if server.is_alive() {
+                eprintln!("[event] 后端进程活着但无响应（疑似卡死），强制重启");
+                server.force_restart();
+            } else {
+                eprintln!("[event] 后端进程已退出，尝试自动重启");
+                server.ensure_alive();
+            }
+            /*
+             * 换了一个后端实例：它的事件 id 从零开始，
+             * 继续带旧的 Last-Event-ID 续传会被当成「这个 id 我没见过」，
+             * 于是既拿不到历史、也接不上新流。必须清掉重新订阅。
+             */
+            last_event_id = None;
+            // 让前端知道后端换过了：它需要重新拉一次当前会话状态
+            let _ = app.emit("veyra-backend-restarted", serde_json::json!({}));
         }
 
         std::thread::sleep(std::time::Duration::from_secs(1));

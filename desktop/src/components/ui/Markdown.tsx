@@ -284,7 +284,7 @@ export function Markdown({
     if (!anchor) return;
     event.preventDefault();
     const href = anchor.getAttribute("href") ?? "";
-    if (/^https?:\/\//i.test(href)) void window.veyra.openExternal(href);
+    if (/^https?:\/\//i.test(href)) void window.veyra?.openExternal?.(href);
   };
 
   const shellClass = ["mc-markdown", className ?? ""].filter(Boolean).join(" ");

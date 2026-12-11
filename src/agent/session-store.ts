@@ -95,6 +95,16 @@ export class SessionStore {
   private writerOpening: Promise<FileHandle> | null = null;
   private writeChain: Promise<unknown> = Promise.resolve();
   private closed = false;
+  /**
+   * messages getter 的缓存。
+   *
+   * 那个 getter 每次都要 filter + map 整个 entries（还要给带图的消息 new 对象），
+   * 几百条消息的会话下每调用一次就是几万次分配。而它在热路径里被反复读
+   * （lastUserMessage、上下文组装、usage 统计…），累积起来足以把堆推到 GB 级。
+   *
+   * 这里缓存一次结果，任何会改动 entries 的地方通过 invalidateMessages() 失效。
+   */
+  private messagesCache: ChatMessage[] | null = null;
 
   private constructor(filePath: string, entries: SessionEntry[]) {
     this.filePath = filePath;
@@ -153,7 +163,7 @@ export class SessionStore {
     return store;
   }
 
-  static async load(filePath: string): Promise<SessionStore> {
+  static async load(filePath: string, options: { hydrate?: boolean } = {}): Promise<SessionStore> {
     const content = await fs.readFile(filePath, "utf8");
     const entries: SessionEntry[] = [];
     for (const line of content.split(/\r?\n/)) {
@@ -169,7 +179,7 @@ export class SessionStore {
     }
     const store = new SessionStore(filePath, entries);
     // 按落盘引用把图片读回内存：旧会话没有 imageRefs 字段，天然跳过
-    await store.hydrateImages();
+    if (options.hydrate !== false) await store.hydrateImages();
     return store;
   }
 
@@ -216,10 +226,17 @@ export class SessionStore {
   }
 
   get messages(): ChatMessage[] {
-    return this.entries
+    if (this.messagesCache) return this.messagesCache;
+    this.messagesCache = this.entries
       .filter((entry): entry is Extract<SessionEntry, { type: "message" }> => entry.type === "message")
       // 图片/文档只给模型用：接口回放剥掉 base64，避免一次会话响应传几 MB
       .map((entry) => stripMessageAssets(entry.message).message);
+    return this.messagesCache;
+  }
+
+  /** 任何改动 entries / 消息内容的路径都要调它，否则 getter 会返回旧数组 */
+  private invalidateMessages(): void {
+    this.messagesCache = null;
   }
 
   /**
@@ -685,6 +702,8 @@ export class SessionStore {
         ...(documents.length ? { documents } : {}),
       } as ChatMessage;
     }
+    // 回填了图片/文档：messages 缓存（虽然它剥掉了 base64）也要重建
+    this.invalidateMessages();
   }
 
   async appendTurnStart(input: {
@@ -1820,6 +1839,8 @@ export class SessionStore {
       const handle = await this.ensureWriter();
       await handle.write(`${JSON.stringify(entry)}\n`, null, "utf8");
       this.entries.push(toMemory ? toMemory(entry) : entry);
+      // 缓存失效：新条目进来后 messages getter 必须重建
+      this.invalidateMessages();
       if (entry.type !== "session") this.currentId = entry.id;
       scheduleIndexUpdate(path.dirname(this.filePath));
       return entry;

@@ -695,6 +695,14 @@ const veyra = {
   onEvent(handler: (payload: unknown) => void) {
     return subscribe("veyra-event", handler);
   },
+  /**
+   * 后端被自愈重启了（原实例崩溃 / 卡死）。
+   * 前端收到后要重新拉一次当前会话状态 —— 新实例的内存里没有会话上下文，
+   * 不重新同步就会出现「后端起来了但对话接不上」。
+   */
+  onBackendRestarted(handler: () => void) {
+    return subscribe("veyra-backend-restarted", handler);
+  },
   onSettings(handler: (payload: unknown) => void) {
     return subscribe("veyra-settings", handler);
   },

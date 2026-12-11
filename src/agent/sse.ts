@@ -16,34 +16,9 @@ const DEFAULT_FIRST_TOKEN_TIMEOUT_MS = 300_000;
 const DEFAULT_IDLE_TIMEOUT_MS = 90_000;
 const DEFAULT_NO_PROGRESS_TIMEOUT_MS = 600_000;
 
-type ChunkResult = Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>>;
-
-/** 单次读取加空闲超时：连接还活着但服务商不再发送任何数据时，不能无限等下去。 */
-function readWithTimeout(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  timeoutMs: number,
-): Promise<ChunkResult> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      void reader.cancel().catch(() => undefined);
-      reject(
-        new ProviderTimeoutError(
-          `Model stream stalled for ${Math.round(timeoutMs / 1000)}s without data.`,
-        ),
-      );
-    }, timeoutMs);
-    reader.read().then(
-      (chunk) => {
-        clearTimeout(timer);
-        resolve(chunk);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
-}
+// 按 UTF-8 字节计：单行限制暂存，单响应限制交给 provider 累积的 data。
+const MAX_LINE_BYTES = 4 * 1024 * 1024;
+const MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 
 /**
  * SSE 帧读取。三种协议都是 `data: {...}` 一行一帧、`data: [DONE]` 或事件类型收尾，
@@ -60,11 +35,16 @@ export async function readSseFrames(
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  let buffer = "";
+  let pending = new Uint8Array(0);
+  let length = 0;
+  let responseBytes = 0;
+  let eof = false;
+  const cancel = () => { void reader.cancel().catch(() => undefined); };
   let dataTimedOut = false;
   let dataTimer: ReturnType<typeof setTimeout> | undefined;
   // 首个内容帧到达前用首帧预算，之后切回流中空闲预算
   let budgetMs = firstTokenTimeoutMs;
+  let hasContent = false;
   let timedOutBudgetMs = budgetMs;
   const progressCapMs =
     Number.isFinite(noProgressTimeoutMs) && noProgressTimeoutMs > 0
@@ -73,14 +53,14 @@ export async function readSseFrames(
   let progressTimedOut = false;
   let progressTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // 只有真正的 data: 帧才续期；keepalive 注释不能让"模型永远没开始响应"无限拖下去
+  // 首帧之前不靠注释续期；首帧之后允许注释心跳证明连接存活。
   const armDataTimer = () => {
     if (dataTimer) clearTimeout(dataTimer);
     const armedMs = budgetMs;
     dataTimer = setTimeout(() => {
       dataTimedOut = true;
       timedOutBudgetMs = armedMs;
-      void reader.cancel().catch(() => undefined);
+      cancel();
     }, armedMs);
   };
   const timeoutError = () =>
@@ -97,64 +77,83 @@ export async function readSseFrames(
     if (progressCapMs <= 0) return;
     progressTimer = setTimeout(() => {
       progressTimedOut = true;
-      void reader.cancel().catch(() => undefined);
+      cancel();
     }, progressCapMs);
   };
-  armDataTimer();
-  armProgressTimer();
-
-  try {
-    while (true) {
-      if (signal?.aborted) {
-        await reader.cancel().catch(() => undefined);
-        throw new DOMException("Aborted", "AbortError");
-      }
-      let chunk: ChunkResult;
-      try {
-        chunk = await readWithTimeout(reader, budgetMs);
-      } catch (error) {
-        if (progressTimedOut) throw progressError();
-        if (dataTimedOut) throw timeoutError();
-        throw error;
-      }
-      if (chunk.done) {
-        if (progressTimedOut) throw progressError();
-        break;
-      }
-      buffer += decoder.decode(chunk.value, { stream: true });
-
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const data = trimmed.slice(5).trim();
-        // 只有内容增量才结束首帧阶段；metadata / usage / ping 不能把 300s 降成 90s
-        if (onFrame(data) === true) {
-          budgetMs = idleTimeoutMs;
-          armProgressTimer();
-        }
-        armDataTimer();
-        if (data === "[DONE]") {
-          // OpenAI 兼容流以 [DONE] 结束；有些网关不主动关连接，不能等它超时
-          await reader.cancel().catch(() => undefined);
-          return;
-        }
-      }
-    }
-    const tail = buffer.trim();
-    if (tail.startsWith("data:")) {
-      const data = tail.slice(5).trim();
-      if (onFrame(data) === true) {
-        budgetMs = idleTimeoutMs;
-        armProgressTimer();
-      }
-      armDataTimer();
-      if (data === "[DONE]") return;
-    }
+  const checkStopped = () => {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     if (progressTimedOut) throw progressError();
     if (dataTimedOut) throw timeoutError();
+  };
+  const dispatch = (line: Uint8Array) => {
+    const trimmed = decoder.decode(line).trim();
+    if (!trimmed.startsWith("data:")) {
+      if (hasContent && trimmed.startsWith(":")) armDataTimer();
+      return false;
+    }
+    const data = trimmed.slice(5).trim();
+    if (data && data !== "[DONE]") {
+      responseBytes += line.length;
+      if (responseBytes > MAX_RESPONSE_BYTES) throw new Error("Model SSE response exceeds byte limit.");
+    }
+    if (onFrame(data) === true) {
+      hasContent = true;
+      budgetMs = idleTimeoutMs;
+      armProgressTimer();
+    }
+    checkStopped();
+    armDataTimer();
+    return data === "[DONE]";
+  };
+
+  try {
+    signal?.addEventListener("abort", cancel, { once: true });
+    armDataTimer();
+    armProgressTimer();
+    checkStopped();
+    while (true) {
+      const chunk = await reader.read();
+      checkStopped(); // cancel() 也会让挂起的 read 返回 done，不得当作正常 EOF
+      if (chunk.done) {
+        eof = true;
+        if (length) dispatch(pending.subarray(0, length));
+        return;
+      }
+      const bytes = chunk.value;
+      let start = 0;
+      while (start < bytes.length) {
+        // 仅扫描新字节；CRLF 的 LF 相当于一个空行，不会派发帧。
+        let end = start;
+        while (end < bytes.length && bytes[end] !== 10 && bytes[end] !== 13) {
+          end++;
+          if (end - start + length > MAX_LINE_BYTES) {
+            throw new Error("Model SSE line exceeds byte limit.");
+          }
+        }
+        const part = bytes.subarray(start, end);
+        if (end < bytes.length && length === 0) {
+          if (part.length && dispatch(part)) return;
+        } else {
+          const needed = length + part.length;
+          if (needed > pending.length) {
+            const next = new Uint8Array(Math.min(MAX_LINE_BYTES, Math.max(needed, 256, pending.length * 2)));
+            next.set(pending.subarray(0, length));
+            pending = next;
+          }
+          pending.set(part, length);
+          length = needed;
+          if (end < bytes.length) {
+            if (dispatch(pending.subarray(0, length))) return;
+            length = 0;
+          }
+        }
+        start = end + 1;
+      }
+    }
   } finally {
+    signal?.removeEventListener("abort", cancel);
+    if (!eof) cancel();
+    reader.releaseLock();
     if (dataTimer) clearTimeout(dataTimer);
     if (progressTimer) clearTimeout(progressTimer);
   }

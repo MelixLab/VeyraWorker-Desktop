@@ -37,6 +37,17 @@ function splitLines(content: string): string[] {
 }
 
 function diffLines(before: string, after: string): DiffLine[] {
+  // Cap line-object allocations before splitting: even a small text file can be millions of blank lines.
+  const lineCount = (text: string): number => {
+    let count = text && !text.endsWith("\n") ? 1 : 0;
+    for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) count++;
+    return count;
+  };
+  const leftCount = lineCount(before);
+  const rightCount = lineCount(after);
+  if (leftCount + rightCount > 100_000) {
+    return [{ marker: " ", text: `... [diff omitted: ${leftCount} lines before, ${rightCount} lines after]` }];
+  }
   const left = splitLines(before);
   const right = splitLines(after);
 
@@ -63,7 +74,7 @@ function diffLines(before: string, after: string): DiffLine[] {
   const afterMiddle = right.slice(start, endRight);
 
   // 超大改动不构建 O(n·m) 表：审批时给行数摘要即可，详情看文件本身
-  if (beforeMiddle.length * afterMiddle.length > MAX_DIFF_CELLS) {
+  if ((beforeMiddle.length + 1) * (afterMiddle.length + 1) > MAX_DIFF_CELLS) {
     const coarse: DiffLine[] = [];
     pushLeadingContext(coarse, left, start);
     coarse.push({
@@ -76,15 +87,13 @@ function diffLines(before: string, after: string): DiffLine[] {
 
   const rows = beforeMiddle.length + 1;
   const columns = afterMiddle.length + 1;
-  const table: number[][] = Array.from({ length: rows }, () =>
-    Array.from({ length: columns }, () => 0),
-  );
+  const table = new Uint32Array(rows * columns);
   for (let row = rows - 2; row >= 0; row -= 1) {
     for (let column = columns - 2; column >= 0; column -= 1) {
-      table[row][column] =
+      table[row * columns + column] =
         beforeMiddle[row] === afterMiddle[column]
-          ? table[row + 1][column + 1] + 1
-          : Math.max(table[row + 1][column], table[row][column + 1]);
+          ? table[(row + 1) * columns + column + 1] + 1
+          : Math.max(table[(row + 1) * columns + column], table[row * columns + column + 1]);
     }
   }
 
@@ -100,7 +109,7 @@ function diffLines(before: string, after: string): DiffLine[] {
       column += 1;
       continue;
     }
-    if (table[row + 1][column] >= table[row][column + 1]) {
+    if (table[(row + 1) * columns + column] >= table[row * columns + column + 1]) {
       result.push({ text: beforeMiddle[row], marker: "-" });
       row += 1;
     } else {

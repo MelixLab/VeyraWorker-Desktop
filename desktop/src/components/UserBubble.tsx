@@ -7,7 +7,7 @@ import { LuCheck, LuCopy, LuFolder, LuPencil, LuPuzzle, LuSparkles, LuUndo2 } fr
 import { PluginSlot } from "../plugins/PluginSlot";
 import { FileIcon } from "./ui/FileIcon";
 import { parseUserMessage } from "../user-references";
-import "./UserBubble.css";
+import { Bubble, MessageImage } from "./ChatParts";
 
 /** 引用的附件/技能/插件各占首部一行，可连续多行；空行之后才是用户正文 */
 export function UserBubble({
@@ -156,13 +156,12 @@ export function UserBubble({
         name="message.user.before"
         props={{ content, images, messageIndex }}
       />
-      <div className={`mc-userbubble${editing ? " mc-userbubble--editing" : ""}`}>
+      <Bubble editing={editing}>
         {images?.length ? (
           <div className="mc-userbubble__images">
             {images.map((image, index) => (
-              <img
+              <MessageImage
                 key={`${image.name ?? "img"}-${index}`}
-                className="mc-userbubble__image"
                 src={image.src ?? image.dataUrl}
                 alt={image.name ?? t("user.imageAlt")}
               />
@@ -261,7 +260,7 @@ export function UserBubble({
         ) : parsed.body ? (
           parsed.body
         ) : null}
-      </div>
+      </Bubble>
       <div className="mc-userbubble__pluginactions">
         <button
           type="button"

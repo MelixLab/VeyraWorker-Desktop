@@ -37,8 +37,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
-  color: var(--fg-subtle);
+  /* 未登录：给一圈浅边 + 略深的图标，不然在浅色主题里几乎看不见，
+     看起来就像「账户入口消失了」 */
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
 }
 
 /* 积分角标 */

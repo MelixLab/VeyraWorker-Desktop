@@ -493,3 +493,59 @@ button.mc-tv__path:hover {
     animation: none;
   }
 }
+
+
+/* ---- generate_image 展开体 ---- */
+.mc-tv__imagegen {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mc-tv__imagegenprompt {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mc-tv__imagegenmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-tv__imagegentag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  background: var(--surface-hover);
+  color: var(--fg-subtle);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-tv__imagegentag[data-tone="running"] {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+.mc-tv__spin {
+  animation: mc-tv-spin 1s linear infinite;
+}
+
+@keyframes mc-tv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-tv__spin {
+    animation: none;
+  }
+}

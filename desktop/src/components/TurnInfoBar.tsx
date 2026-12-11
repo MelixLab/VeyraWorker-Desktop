@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 import { useTranslation } from "react-i18next";
-import { LuCheck, LuClock, LuCopy, LuFileText, LuGitBranch } from "react-icons/lu";
+import {
+  LuCheck,
+  LuChevronLeft,
+  LuChevronRight,
+  LuClock,
+  LuCopy,
+  LuFileText,
+  LuGitBranch,
+  LuRotateCw,
+  LuTrash2,
+} from "react-icons/lu";
 import { renderMarkdown, type TurnUsageTotals } from "../api";
 import { formatCredits } from "../credits";
 import { formatDateTime, formatDuration, formatNumber } from "../i18n/format";
@@ -23,6 +35,12 @@ export function TurnInfoBar({
   usage,
   markdown,
   onBranch,
+  onRetry,
+  onDeleteTurn,
+  versionIndex,
+  versionCount,
+  onPrevVersion,
+  onNextVersion,
 }: {
   durationMs: number;
   endedAt?: string;
@@ -30,10 +48,26 @@ export function TurnInfoBar({
   /** 本轮 assistant 正文（Markdown 原文），复制用 */
   markdown: string;
   onBranch?: () => void;
+  onRetry?: () => void;
+  /** 删除这一轮（本轮的提问 + 回答），会话保留 */
+  onDeleteTurn?: () => void;
+  /** 当前是版本链里的第几遍（从 1 开始）；与 versionCount 一起显示 < n/m > */
+  versionIndex?: number;
+  versionCount?: number;
+  onPrevVersion?: () => void;
+  onNextVersion?: () => void;
 }) {
   const { t } = useTranslation("chat");
   const [copied, setCopied] = useState<"markdown" | "text" | null>(null);
   const copiedTimer = useRef<number | null>(null);
+  /*
+   * 删除确认。
+   *
+   * 这个按钮在每一轮回复末尾，和复制 / 分支 / 重试挨着 —— 用户会理解成
+   * 「删这一轮」。但它删的是**整个对话**，而且后端是 unlink 硬删除，
+   * 没有回收站、不可回滚。以前点一下就直接没了，必须加确认。
+   */
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(
     () => () => {
@@ -95,6 +129,55 @@ export function TurnInfoBar({
             <LuGitBranch size={14} />
           </button>
         ) : null}
+        {onRetry ? (
+          <button
+            type="button"
+            className="mc-turninfo__action"
+            title="重试本轮提问（保留上一遍结果）"
+            aria-label="重试本轮提问"
+            onClick={onRetry}
+          >
+            <LuRotateCw size={14} />
+          </button>
+        ) : null}
+        {onDeleteTurn ? (
+          <button
+            type="button"
+            className="mc-turninfo__action mc-turninfo__action--danger"
+            title="删除这一轮（提问和回答一起删掉）"
+            aria-label="删除这一轮"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <LuTrash2 size={14} />
+          </button>
+        ) : null}
+        {versionCount !== undefined && versionIndex !== undefined && versionCount > 1 ? (
+          <span className="mc-turninfo__versions">
+            <button
+              type="button"
+              className="mc-turninfo__action"
+              title="上一遍生成结果"
+              aria-label="上一遍生成结果"
+              disabled={versionIndex <= 0 || !onPrevVersion}
+              onClick={onPrevVersion}
+            >
+              <LuChevronLeft size={14} />
+            </button>
+            <span className="mc-turninfo__versioncount">
+              {versionIndex + 1}/{versionCount}
+            </span>
+            <button
+              type="button"
+              className="mc-turninfo__action"
+              title="下一遍生成结果"
+              aria-label="下一遍生成结果"
+              disabled={versionIndex >= versionCount - 1 || !onNextVersion}
+              onClick={onNextVersion}
+            >
+              <LuChevronRight size={14} />
+            </button>
+          </span>
+        ) : null}
         {/* 本轮已用积分：跟着左侧工具条排，不跑到右边 */}
         {usage?.credits ? (
           <span
@@ -122,6 +205,37 @@ export function TurnInfoBar({
           </span>
         </span>
       ) : null}
+
+      {/*
+        删除本轮的确认框：只抹掉这一轮的提问和回答，会话本身和其它轮次不动。
+        这个按钮长在每轮回复末尾，和「复制 / 分支 / 重试」同一行，语义就是
+        「这一轮不要了」。以前它被接成「删除整个对话」，点一下整条会话全没，
+        而且后端是 unlink 直删、没有回收站 —— 一次误点就等于丢数据。
+      */}
+      <Dialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        labelledBy="mc-turninfo-delete-title"
+      >
+        <span className="mc-dialog__title" id="mc-turninfo-delete-title">
+          {t("turnFooter.deleteDialogTitle")}
+        </span>
+        <p className="mc-dialog__desc">{t("turnFooter.deleteDialogDesc")}</p>
+        <div className="mc-dialog__footer">
+          <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+            {t("turnFooter.cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirmDelete(false);
+              onDeleteTurn?.();
+            }}
+          >
+            {t("turnFooter.deleteConfirm")}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

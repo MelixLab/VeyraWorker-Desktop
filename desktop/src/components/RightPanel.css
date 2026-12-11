@@ -14,7 +14,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 8px 0;
+  /* 底部留 4px：去掉那条满宽分隔线之后，靠这点间距和内容分开 */
+  padding: 8px 8px 4px;
   overflow-x: auto;
   scrollbar-width: none;
   flex-shrink: 0;
@@ -182,11 +183,19 @@
 }
 
 /* ---- 内容区（页签常挂载） ---- */
+/*
+ * 这里原本有一条 `border-top`，从面板左缘一直拉到右缘，把「页签栏」和
+ * 「内容」硬切成两块。页签本身是圆角胶囊、内容区各有自己的头栏，这条
+ * 满宽的实线在审阅页尤其突兀 —— 上面只有一个「6 个文件有改动」，被一条
+ * 横线压住，看着像表格边框。
+ *
+ * 现在改用留白分隔：页签栏补一点底部间距，内容区自己起头。没有任何线，
+ * 层级靠间距和各自的卡片底色表达。
+ */
 .mc-rtp__body {
   position: relative;
   flex: 1;
   min-height: 0;
-  border-top: 1px solid var(--border);
 }
 .mc-rtp__tabbody {
   position: absolute;

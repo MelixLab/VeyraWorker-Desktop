@@ -343,6 +343,10 @@
     "tokens": "使用 Token",
     "time": "会話時間",
     "creditsUsed": "{{value}} 使用",
-    "creditsHint": "このターンで消費したクレジット"
+    "creditsHint": "このターンで消費したクレジット",
+    "deleteDialogTitle": "このやり取りを削除しますか？",
+    "deleteDialogDesc": "このターンの質問と回答が削除されます。会話自体と他のターンは残ります。元に戻せません。",
+    "cancel": "キャンセル",
+    "deleteConfirm": "このターンを削除"
   }
 }

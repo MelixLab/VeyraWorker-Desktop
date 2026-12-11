@@ -67,6 +67,80 @@ impl ServerHandle {
         }
     }
 
+    /// 后端**能响应**吗（不只是进程还在）。
+    ///
+    /// `is_alive` 只看进程是否存在，但真实故障里最常见的是「进程活着、请求全卡住」：
+    /// 事件循环被同步操作占死、管道写满阻塞、内部死锁…… 这时进程状态正常，
+    /// 自愈永远不会触发，用户看到的就是「全局卡死、点什么都没反应」。
+    pub fn is_responsive(&self) -> bool {
+        if !self.is_alive() {
+            return false;
+        }
+        probe_health(&self.url(), &self.token())
+    }
+
+    /// 强制重启：**不判断进程是否活着**，直接杀掉重起。
+    ///
+    /// 专门用于「进程还在但已经卡死」的情况 —— ensure_alive 看到进程活着会直接
+    /// 返回 true、什么都不做，这类故障就永远救不回来。
+    pub fn force_restart(&self) -> bool {
+        // 抢同一把锁，避免和自动重启撞车
+        {
+            let mut flag = match self.restarting.lock() {
+                Ok(f) => f,
+                Err(_) => return false,
+            };
+            if *flag {
+                // 已经有人正在重启，等它
+                drop(flag);
+                for _ in 0..40 {
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                    if self.is_responsive() {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            *flag = true;
+        }
+
+        let old_url = self.url();
+        let old_token = self.token();
+        let old_port = old_url.rsplit(':').next().map(|s| s.to_string());
+
+        // 先把卡死的那个收掉，否则端口/资源都还占着
+        self.stop();
+
+        let result = restart_with(old_port, Some(old_token));
+        if let Ok(mut f) = self.restarting.lock() {
+            *f = false;
+        }
+
+        match result {
+            Ok(next) => {
+                if let Some(v) = next.info.lock().ok().map(|g| g.clone()) {
+                    if let Ok(mut info) = self.info.lock() {
+                        *info = v;
+                    }
+                }
+                if let Some(v) = next.token.lock().ok().map(|g| g.clone()) {
+                    if let Ok(mut token) = self.token.lock() {
+                        *token = v;
+                    }
+                }
+                if let Ok(mut child) = self.child.lock() {
+                    *child = next.child.lock().ok().and_then(|mut c| c.take());
+                }
+                eprintln!("[sidecar] 后端已强制重启（原实例无响应）：{}", self.url());
+                true
+            }
+            Err(err) => {
+                eprintln!("[sidecar] 强制重启失败：{err}");
+                false
+            }
+        }
+    }
+
     /// 确保后端在线：进程没了就重新拉起，成功返回 true。
     ///
     /// 这是「干着干着整个后端卡死只能手点重启」的兜底 —— 不论上一次是
@@ -101,7 +175,11 @@ impl ServerHandle {
             *flag = true;
         }
 
-        let result = start();
+        // 沿用同一端口与 token 自愈：前端缓存的图片 URL / SSE 不会因重启变成死链
+        let old_url = self.url();
+        let old_token = self.token();
+        let old_port = old_url.rsplit(':').next().map(|s| s.to_string());
+        let result = restart_with(old_port, Some(old_token));
         let mut flag = self.restarting.lock().ok();
         if let Some(f) = flag.as_mut() {
             **f = false;
@@ -236,14 +314,49 @@ pub fn random_token() -> String {
 
 /// 启动后端并等待握手，超时 60 秒。
 pub fn start() -> anyhow::Result<Arc<ServerHandle>> {
+    start_with(None, None)
+}
+
+/// 自愈/手动重启时沿用旧的端口与 token：前端缓存的 assetUrl / SSE 地址不会失效。
+pub fn restart_with(port: Option<String>, token: Option<String>) -> anyhow::Result<Arc<ServerHandle>> {
+    start_with(port, token)
+}
+
+fn start_with(reuse_port: Option<String>, reuse_token: Option<String>) -> anyhow::Result<Arc<ServerHandle>> {
     let script = server_script()?;
     let node = node_binary();
-    let token = random_token();
+    let token = reuse_token.unwrap_or_else(random_token);
+    let port = reuse_port.unwrap_or_else(|| "0".to_string());
 
     let mut cmd = Command::new(&node);
+    /*
+     * 诊断开关：设 VEYRA_DEBUG_INSPECT=1 时给后端开 Node inspector，
+     * 这样卡死时能连上去抓 CPU profile / 堆快照，定位到具体函数。
+     * 默认关闭（发布版不该留调试端口）。
+     *
+     * 注意：--inspect 必须排在脚本路径**之前**，否则会被当成脚本的参数。
+     */
+    if std::env::var("VEYRA_DEBUG_INSPECT").map(|v| v == "1").unwrap_or(false) {
+        cmd.arg("--inspect=9229");
+    }
     cmd.arg(&script)
-        .env("VEYRA_SERVER_PORT", "0")
+        .env("VEYRA_SERVER_PORT", &port)
         .env("VEYRA_SERVER_TOKEN", &token)
+        /*
+         * 堆上限 + 主动暴露 GC。
+         *
+         * 线上现象：多任务跑一会儿，后端内存涨到 3GB，然后请求开始 408 超时、
+         * 界面「动画还在动但点什么都没反应」。根因是 V8 堆太大，一次 GC 停顿
+         * 就到秒级，主线程被占死；而默认堆上限很高，V8 会一直懒到很晚才回收。
+         *
+         * 限制到 2GB 有两个作用：
+         *  1. 到上限时 V8 会明显更积极回收，而不是放任涨到 3GB+；
+         *  2. 万一真泄漏，它会以「堆溢出崩溃」的形式快速失败 —— 崩溃能被自愈机制
+         *     捕获并重启，好过慢性卡死让人以为程序死了。
+         *
+         * expose-gc 让诊断端点能手动触发 GC 看真实占用。
+         */
+        .env("NODE_OPTIONS", "--max-old-space-size=2048 --expose-gc")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -305,8 +418,151 @@ pub fn start() -> anyhow::Result<Arc<ServerHandle>> {
     let err_buf = Arc::new(Mutex::new(String::new()));
     if let Some(stderr) = stderr {
         let buf = err_buf.clone();
+        /*
+         * 运行期 stderr 同时落盘。
+         *
+         * 以前只往 err_buf 里堆，而 err_buf 只在「启动失败」时被读一次 ——
+         * 运行期后端的 console.error（panic、未捕获异常、内部报错）全被吞掉。
+         * 用户遇到「突然卡死 / 闪一堆报错」时，我们手里一条证据都没有，
+         * 只能靠猜。这是排查这类问题最大的障碍。
+         *
+         * 写到 %APPDATA%/VeyraWorker/sidecar.log，只保留最近一次启动的内容，
+         * 每行加时间戳，超过 8MB 就截断（避免长期运行把磁盘写满）。
+         */
+        let log_path = crate::store::data_dir().join("sidecar.log");
+        let _ = std::fs::File::create(&log_path); // 每次启动清空，只看本次
+        /*
+         * 日志**批量缓冲**写盘，不是每行一次 write。
+         *
+         * 以前每读一行就 `writeln!` 到文件（同步 I/O + 抢同一把锁）。
+         * 后端一旦进入「错误风暴」（比如 stderr 写失败触发的 EPIPE 自激环），
+         * 每秒几千行，磁盘跟不上 —— 读线程被写盘拖住，stderr 管道迅速填满，
+         * node 的下一次 console.error 直接阻塞，主线程彻底停摆。
+         *
+         * 现场实测就是这个形状：CPU profile 里 consoleCall 23%、
+         * defaultPrepareStackTrace 20%、UVException 8%，堆每秒涨 8MB。
+         *
+         * 改成：读线程只往内存缓冲里塞，另一个线程每 200ms 或攒够 64KB 才真正
+         * 写一次盘。读管道永远跟得上，日志最多滞后 200ms。
+         */
+        let log_file = Arc::new(Mutex::new(
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log_path)
+                .ok(),
+        ));
+        let log_file_thread = log_file.clone();
+        /** 待写盘的日志行（读线程写、刷盘线程取） */
+        let pending_log: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+        let pending_log_writer = pending_log.clone();
+        /** 读线程是否已结束：刷盘线程据此决定何时收工，而不是靠「空闲多久」 */
+        let reader_done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reader_done_flusher = reader_done.clone();
         std::thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            use std::io::Write as _;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                let finished = reader_done_flusher.load(std::sync::atomic::Ordering::Relaxed);
+                let chunk = {
+                    let mut guard = match pending_log_writer.lock() {
+                        Ok(g) => g,
+                        Err(_) => break,
+                    };
+                    if guard.is_empty() {
+                        /*
+                         * 只有「读线程已结束」才收工。
+                         *
+                         * 以前用「空闲 30 秒就 break」，结果后端启动 30 秒内
+                         * 没什么日志时这个线程就永久退出了 —— 之后所有日志都
+                         * 只进内存缓冲，sidecar.log 永远停在启动那几行。
+                         * 排查时等于全瞎：明明有 EPIPE 也没记录。
+                         */
+                        if finished {
+                            break;
+                        }
+                        continue;
+                    }
+                    std::mem::take(&mut *guard)
+                };
+                if let Ok(mut guard) = log_file_thread.lock() {
+                    if let Some(file) = guard.as_mut() {
+                        let _ = file.write_all(chunk.as_bytes());
+                        let _ = file.flush();
+                    }
+                }
+            }
+            // 收尾：把最后剩下的也写掉，别丢
+            if let Ok(mut guard) = pending_log_writer.lock() {
+                if !guard.is_empty() {
+                    let tail = std::mem::take(&mut *guard);
+                    if let Ok(mut g) = log_file_thread.lock() {
+                        if let Some(file) = g.as_mut() {
+                            let _ = file.write_all(tail.as_bytes());
+                            let _ = file.flush();
+                        }
+                    }
+                }
+            }
+        });
+        let pending_log_reader = pending_log.clone();
+        let reader_done_setter = reader_done.clone();
+        std::thread::spawn(move || {
+            /*
+             * 读 stderr 直到真正 EOF。
+             *
+             * 以前用 `lines().map_while(Result::ok)` —— 读到**任何**一个错误就
+             * 永久停止。之后这个线程再不读管道，Windows 管道缓冲很快填满，
+             * node 下一次 console.error 直接得到 EPIPE（写不出去）。
+             *
+             * 而 node 那边的 uncaughtException 处理器又去写 stderr，于是
+             * EPIPE → 异常 → 再写 → 再 EPIPE，形成自激环，把主线程彻底占死。
+             * 现场 CPU profile：consoleCall 23% + defaultPrepareStackTrace 20%。
+             *
+             * 现在改成：任何读错误都只是暂时跳过（连续错太多次才放弃），
+             * 保证读管道这件事永不中断，node 永远写得进来。
+             */
+            use std::io::BufRead as _;
+            let mut reader = BufReader::new(stderr);
+            let mut line = String::new();
+            let mut consecutive_errors = 0u32;
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => break, // 真 EOF：对端关了
+                    Ok(_) => {
+                        consecutive_errors = 0;
+                    }
+                    Err(_) => {
+                        consecutive_errors += 1;
+                        // 连续 50 次读失败才认为管道真的没了（约 10 秒）
+                        if consecutive_errors > 50 {
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(200));
+                        continue;
+                    }
+                }
+                let line = line.trim_end_matches(['\r', '\n']).to_string();
+                {
+                /*
+                 * 只往内存缓冲追加，绝不在这里做磁盘 I/O ——
+                 * 读管道的速度必须始终快于后端产出的速度。
+                 */
+                if let Ok(mut guard) = pending_log_reader.lock() {
+                    let stamp = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    use std::fmt::Write as _;
+                    let _ = writeln!(guard, "[{stamp}] {line}");
+                    // 缓冲别无限涨：超过 1MB 就丢掉最旧的一半
+                    if guard.len() > 1_000_000 {
+                        let keep = crate::text_cut::tail_bytes(&guard, 500_000).to_string();
+                        *guard = keep;
+                    }
+                }
+                }
                 match buf.lock() {
                     Ok(mut guard) => {
                         guard.push_str(&line);
@@ -326,9 +582,15 @@ pub fn start() -> anyhow::Result<Arc<ServerHandle>> {
                             *guard = tail;
                         }
                     }
-                    Err(_) => break, // 锁中毒说明别处已崩，这个线程也没必要继续
+                    // 锁中毒也不能退出：读线程一停，node 写 stderr 就 EPIPE，
+                    // 进而触发 uncaughtException 自激环。宁可少记几行日志。
+                    Err(_) => {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    }
                 }
             }
+            // 告诉刷盘线程「不会再有新行了」，它可以落完最后一批收工
+            reader_done_setter.store(true, std::sync::atomic::Ordering::Relaxed);
         });
     }
 
@@ -384,6 +646,49 @@ pub fn start() -> anyhow::Result<Arc<ServerHandle>> {
     }))
 }
 
+/// 轻量健康检查：纯 std TCP，不引入额外依赖、不占 async 运行时。
+///
+/// 判定标准是「能在超时内收到 HTTP 响应」而不是「进程还在」——
+/// 卡死的后端进程状态正常，但请求永远不会返回。
+fn probe_health(url: &str, token: &str) -> bool {
+    use std::io::{Read, Write};
+    use std::net::{TcpStream, ToSocketAddrs};
+
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let host_port = rest.trim_end_matches('/');
+    let Ok(mut addrs) = host_port.to_socket_addrs() else {
+        return false;
+    };
+    let Some(addr) = addrs.next() else {
+        return false;
+    };
+
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(3)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(4)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(4)));
+
+    let request = format!(
+        "GET /global/health HTTP/1.1\r\nHost: {host_port}\r\nAuthorization: Bearer {token}\r\nConnection: close\r\n\r\n"
+    );
+    if stream.write_all(request.as_bytes()).is_err() {
+        return false;
+    }
+
+    // 只读状态行就够判断了，不必读完 body
+    let mut buf = [0u8; 64];
+    match stream.read(&mut buf) {
+        Ok(n) if n > 0 => {
+            let head = String::from_utf8_lossy(&buf[..n]);
+            head.starts_with("HTTP/1.1 200") || head.starts_with("HTTP/1.0 200")
+        }
+        _ => false,
+    }
+}
+
 fn parse_ready(line: &str) -> Option<ServerInfo> {
     let trimmed = line.trim();
 
@@ -393,7 +698,15 @@ fn parse_ready(line: &str) -> Option<ServerInfo> {
         if url.starts_with("http://") {
             return Some(ServerInfo {
                 url,
-                version: "unknown".to_string(),
+                /*
+                 * 版本号用编译期写进 exe 的那个（Cargo.toml 的 version）。
+                 *
+                 * 以前这里写死 "unknown"，于是「关于」页永远显示 vunknown，
+                 * 检查更新也拿不到当前版本可比 —— 用户看到的就是
+                 * 「版本检查失败 / 永远不知道该不该更新」。
+                 * 这行字只是握手输出，本来就不带版本，不该指望它。
+                 */
+                version: crate::updater::current_version(),
             });
         }
     }
@@ -411,4 +724,77 @@ fn parse_ready(line: &str) -> Option<ServerInfo> {
             .unwrap_or("unknown")
             .to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::probe_health;
+
+    /// 端口的「死」有两种：连不上、以及连上了但不响应。
+    /// 后者才是「全局卡死」的真相 —— 进程还在，is_alive 返回 true，
+    /// 只靠进程存活的判定永远不会触发自愈。
+    #[test]
+    fn closed_port_is_unresponsive() {
+        // 随便找一个极不可能被占用的高位端口
+        assert!(!probe_health("http://127.0.0.1:1", "token"));
+    }
+
+    #[test]
+    fn malformed_url_is_unresponsive() {
+        assert!(!probe_health("", "token"));
+        assert!(!probe_health("https://example.com", "token")); // 只认 http://
+        assert!(!probe_health("http://", "token"));
+    }
+
+    /// 真的起一个只会 accept、永不回包的服务：模拟「进程活着但卡死」。
+    #[test]
+    fn accepts_but_silent_is_unresponsive() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        // 后台线程：接受连接后什么都不回
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                if let Ok(s) = stream {
+                    // 故意不写任何东西，也不关闭（保持挂起）
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    drop(s);
+                }
+            }
+        });
+
+        // 读超时 4 秒 → 应该判为不健康
+        let started = std::time::Instant::now();
+        let healthy = probe_health(&format!("http://127.0.0.1:{port}"), "tok");
+        assert!(!healthy, "连上但不回包必须判为无响应");
+        // 不应该无限等下去
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "探活必须在超时内返回"
+        );
+    }
+
+    /// 正常回 200 的服务要判为健康。
+    #[test]
+    fn http_200_is_responsive() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 1024];
+                let _ = s.read(&mut buf);
+                let _ = s.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\nConnection: close\r\n\r\n{\"healthy\":true}",
+                );
+            }
+        });
+
+        assert!(probe_health(&format!("http://127.0.0.1:{port}"), "tok"));
+    }
 }

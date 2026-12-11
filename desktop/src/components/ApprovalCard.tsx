@@ -177,8 +177,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         {isDesktop ? (
           <p className="mc-approvalcard__deskhint">
             {t("approvalCard.desktopHint", {
-              defaultValue:
-                "Agent 会在这个窗口里点击、输入或读取控件。它不会抢走你的鼠标焦点，但屏幕上会发生真实的操作。",
+              defaultValue: "不抢焦点，但屏幕上会发生真实的操作。",
             })}
           </p>
         ) : null}

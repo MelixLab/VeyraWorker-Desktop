@@ -343,6 +343,10 @@
     "tokens": "Tokens usados",
     "time": "Hora da conversa",
     "creditsUsed": "{{value}} usado",
-    "creditsHint": "Créditos gastos neste turno"
+    "creditsHint": "Créditos gastos neste turno",
+    "deleteDialogTitle": "Excluir este turno?",
+    "deleteDialogDesc": "A pergunta e a resposta deste turno serão removidas. A conversa e os outros turnos permanecem. Não é possível desfazer.",
+    "cancel": "Cancelar",
+    "deleteConfirm": "Excluir turno"
   }
 }

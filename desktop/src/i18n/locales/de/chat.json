@@ -343,6 +343,10 @@
     "tokens": "Verwendete Tokens",
     "time": "Gesprächszeit",
     "creditsUsed": "{{value}} verbraucht",
-    "creditsHint": "Verbrauchte Credits in diesem Durchlauf"
+    "creditsHint": "Verbrauchte Credits in diesem Durchlauf",
+    "deleteDialogTitle": "Diesen Durchlauf löschen?",
+    "deleteDialogDesc": "Frage und Antwort dieses Durchlaufs werden entfernt. Die Unterhaltung selbst und andere Durchläufe bleiben erhalten. Nicht rückgängig zu machen.",
+    "cancel": "Abbrechen",
+    "deleteConfirm": "Durchlauf löschen"
   }
 }

@@ -22,6 +22,10 @@ export type RecoveryResult = {
   agentProfile: AgentProfileId;
   /** 会话当前使用的架构图 id（custom-* 自定义架构）；缺省 = 跟随档位 */
   harnessArchitecture: string | null;
+  /** 会话自己的模型选择（会话级，不跨会话共享）；旧会话可能为 null */
+  providerId: string | null;
+  model: string | null;
+  reasoningEffort: string | null;
   lastUsageInputTokens: number | null;
   /** 真实用量锚点（inputTokens + 覆盖到的有效消息数）；压缩过的会话为 null */
   lastUsageAnchor: { inputTokens: number; messageCount: number } | null;
@@ -247,6 +251,18 @@ export async function recoverSession(session: SessionStore): Promise<RecoveryRes
     agentProfile: normalizeAgentProfile(settings?.agentProfile),
     // 空串 = 跟随档位（用空串而不是省略字段，才能覆盖掉更早的自定义架构选择）
     harnessArchitecture: settings?.harnessArchitecture || null,
+    /*
+     * 会话自己的模型选择。
+     *
+     * 模型是**会话级**设置：在 A 会话换成 deepseek 不该影响 B 会话。
+     * 以前这里没恢复，切回来时 runtime 还挂着上一个会话的模型 ——
+     * 于是 server 那边只好用「把全局模型同步给每个会话」来打补丁，
+     * 结果就是「换一个对话，另一个对话的模型也跟着变」。
+     * 现在把会话自己存的 providerId/model 带回去，切回谁就用谁的。
+     */
+    providerId: settings?.providerId || null,
+    model: settings?.model || null,
+    reasoningEffort: settings?.reasoningEffort || null,
     lastUsageInputTokens: session.lastChatUsage?.inputTokens ?? null,
     lastUsageAnchor: session.lastChatUsageAnchor,
     lastError: lastTurnEnd?.status === "error" ? (lastTurnEnd.error ?? null) : null,

@@ -10,6 +10,7 @@ import { toolSummary } from "./toolviews/summary";
 import { FileIcon } from "./ui/FileIcon";
 import { ShotGallery } from "./ui/ShotGallery";
 import "./ToolRow.css";
+import { ImageGenProgress } from "./ImageGenProgress";
 
 type ToolStatus = "running" | "ok" | "failed";
 
@@ -411,12 +412,41 @@ export const ToolRow = memo(function ToolRow({
   onOpenFile?: (path: string) => void;
 }) {
   const { t } = useTranslation("chat");
+  /*
+   * 状态判定。
+   *
+   * 历史重建出来的工具行（replayed）原来一律当 "ok" 显示「已运行」——
+   * 但这只对「真的跑完并且结果落了盘」成立。判据就是**有没有 output**：
+   *  - 有 output：工具确实返回过，标已运行没问题；
+   *  - 没有 output：结果根本没落盘。这时它可能①还在跑（子任务、后台命令），
+   *    或②上次进程中断了。无论哪种，显示「已运行」都是骗人 ——
+   *    用户看到绿勾会以为完事了，实际还在等，于是以为卡住。
+   *
+   * 所以没输出的一律按「运行中」显示，宁可多转一会儿也不谎报完成。
+   */
   const status: ToolStatus =
-    item.ok === undefined ? (item.replayed ? "ok" : "running") : item.ok ? "ok" : "failed";
+    item.ok === undefined
+      ? item.replayed && item.output === undefined
+        ? "running"
+        : item.replayed
+          ? "ok"
+          : "running"
+      : item.ok
+        ? "ok"
+        : "failed";
   const view = presentTool(item, status, t);
   const shots = item.images?.length ? (
     <ShotGallery images={item.images} label={view.label} className="mc-toolrow__shots" />
   ) : null;
+  const imageGen =
+    item.tool === "generate_image" && item.imageProgress !== undefined && !item.images?.length ? (
+      <ImageGenProgress
+        percent={item.imageProgress}
+        model={item.imageModel}
+        aspect={item.imageAspect}
+        state={item.ok === undefined ? "running" : item.ok ? "done" : "failed"}
+      />
+    ) : null;
   // 不展开也能看到的关键信息：参数 + 结果计数，贴行尾显示
   const preview = useMemo(() => toolSummary(item, status, t), [item, status, t]);
   const [open, setOpen] = useState(false);
@@ -510,6 +540,7 @@ export const ToolRow = memo(function ToolRow({
         <div className="mc-toolrow__head" role="status">
           {headCore}
         </div>
+        {imageGen}
         {shots}
       </div>
     );
@@ -528,6 +559,7 @@ export const ToolRow = memo(function ToolRow({
         <LuChevronRight size={14} className="mc-toolrow__chev" data-open={open} aria-hidden="true" />
       </button>
 
+      {imageGen}
       {shots}
 
       <div className="mc-toolrow__collapse" id={detailId} data-open={open}>

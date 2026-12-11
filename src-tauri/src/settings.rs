@@ -199,9 +199,17 @@ pub async fn veyra_save_providers(
         }
     }
 
-    // providerId 必须指向真实存在的模型：指向幽灵 id 时前端解析不到
-    // activeProvider，会在渲染阶段直接抛错白屏。这里兜底修正。
-    {
+    /*
+     * providerId 必须指向真实存在的模型：指向幽灵 id 时前端解析不到
+     * activeProvider，会在渲染阶段直接抛错白屏。这里兜底修正。
+     *
+     * 但**只有在本次确实提交了 providerId 时才修**。
+     * 否则每次改个无关偏好（思考强度、开关）都会跑一遍这段 —— 一旦磁盘上的
+     * providerId 因为历史原因失效，就会在这条「不相关的保存」里被悄悄换成
+     * 列表第一个（通常就是免费模型）。用户看到的就是「我调个强度，模型自己
+     * 跳到免费的去了」。
+     */
+    if payload.get("providerId").is_some() {
         let providers = settings
             .get("providers")
             .and_then(|v| v.as_array())
@@ -285,11 +293,73 @@ pub fn veyra_save_hooks_settings(payload: Value) -> Result<Value, String> {
     Ok(settings)
 }
 
+/// `providers` 的**按 id 浅合并**（偏好保存专用）。
+///
+/// 这是「切模型 / 改思考强度之后模型列表变成一条空壳」的根因：
+/// 前端 `saveProviderPrefs` 只传要改的那几个字段
+/// （`[{ id, enabled }]`、`[{ id, reasoningEffort }]`），如果这里整块覆盖，
+/// 磁盘上的 `model` / `baseUrl` / `apiKey` 全被抹掉，回执再写回 React state，
+/// 于是 `activeProvider.model` 变 undefined，模型图标那行
+/// `model.trim()` 直接抛错白屏。
+///
+/// 规则：
+///  - 同 id：逐字段合并，**入参里的值优先**（含 `null`，因为清空思考强度就是传 null）；
+///    入参没带的字段一律保留磁盘值；
+///  - 新 id：整条追加（用户新建的模型走这条路）；
+///  - 磁盘有、入参没带的：原样保留（这次请求只改了一部分）。
+fn merge_provider_prefs(existing: &[Value], incoming: &[Value]) -> Vec<Value> {
+    let mut merged: Vec<Value> = existing.to_vec();
+
+    for item in incoming {
+        let Some(incoming_obj) = item.as_object() else {
+            continue;
+        };
+        let id = incoming_obj
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        if id.is_empty() {
+            continue;
+        }
+
+        match merged
+            .iter_mut()
+            .find(|p| p.get("id").and_then(|v| v.as_str()) == Some(id.as_str()))
+            .and_then(|p| p.as_object_mut())
+        {
+            Some(target) => {
+                for (key, value) in incoming_obj {
+                    target.insert(key.clone(), value.clone());
+                }
+            }
+            None => merged.push(item.clone()),
+        }
+    }
+
+    merged
+}
+
 #[tauri::command]
 pub fn veyra_save_preferences(payload: Value) -> Result<Value, String> {
     let mut settings = store::load_settings();
     if let (Some(obj), Value::Object(incoming)) = (settings.as_object_mut(), &payload) {
         for (key, value) in incoming {
+            // providers 是数组，必须按 id 合并，绝不能整块覆盖（见 merge_provider_prefs）
+            if key == "providers" {
+                if let Some(items) = value.as_array() {
+                    let existing = obj
+                        .get("providers")
+                        .and_then(|v| v.as_array())
+                        .cloned()
+                        .unwrap_or_default();
+                    obj.insert(
+                        "providers".into(),
+                        Value::Array(merge_provider_prefs(&existing, items)),
+                    );
+                }
+                continue;
+            }
             obj.insert(key.clone(), value.clone());
         }
     }
@@ -471,4 +541,75 @@ pub fn veyra_open_hooks_file(layer: String) -> serde_json::Value {
         "ok": false,
         "error": format!("Tauri 版暂未接入 hooks 文件定位（{layer}）")
     })
+}
+#[cfg(test)]
+mod tests {
+    use super::merge_provider_prefs;
+    use serde_json::json;
+
+    /// 回归：`saveProviderPrefs({providers:[{id,enabled}]})` 只带两个字段，
+    /// 合并后 model/baseUrl/apiKey 必须还在，否则模型图标渲染会 model.trim() 崩。
+    #[test]
+    fn prefs_merge_keeps_untouched_fields() {
+        let existing = vec![json!({
+            "id": "lingxi:hy4flash-free",
+            "name": "凌汐云端",
+            "model": "hy4flash-free",
+            "baseUrl": "http://node/v1",
+            "apiKey": "tok",
+            "enabled": true,
+        })];
+        let incoming = vec![json!({ "id": "lingxi:hy4flash-free", "enabled": false })];
+
+        let merged = merge_provider_prefs(&existing, &incoming);
+        assert_eq!(merged.len(), 1, "不能因为只传一条就丢掉其它字段");
+        let p = &merged[0];
+        assert_eq!(p["enabled"], json!(false), "入参优先");
+        assert_eq!(p["model"], json!("hy4flash-free"), "model 必须保留");
+        assert_eq!(p["baseUrl"], json!("http://node/v1"), "baseUrl 必须保留");
+        assert_eq!(p["apiKey"], json!("tok"), "apiKey 必须保留");
+        assert_eq!(p["name"], json!("凌汐云端"));
+    }
+
+    /// 思考强度允许显式传 null 清空，不能被当成「没带这个字段」。
+    #[test]
+    fn prefs_merge_allows_explicit_null() {
+        let existing = vec![json!({ "id": "a", "model": "m", "reasoningEffort": "high" })];
+        let incoming = vec![json!({ "id": "a", "reasoningEffort": null })];
+        let merged = merge_provider_prefs(&existing, &incoming);
+        assert!(merged[0]["reasoningEffort"].is_null(), "null 要能覆盖掉旧值");
+        assert_eq!(merged[0]["model"], json!("m"), "其它字段不受影响");
+    }
+
+    /// 磁盘有、入参没带的模型必须原样保留（只改一个模型不能删掉其它 11 个）。
+    #[test]
+    fn prefs_merge_keeps_absent_providers() {
+        let existing = vec![
+            json!({ "id": "a", "model": "ma" }),
+            json!({ "id": "b", "model": "mb" }),
+            json!({ "id": "c", "model": "mc" }),
+        ];
+        let incoming = vec![json!({ "id": "b", "enabled": true })];
+        let merged = merge_provider_prefs(&existing, &incoming);
+        assert_eq!(merged.len(), 3);
+        assert_eq!(merged[0]["id"], json!("a"));
+        assert_eq!(merged[1]["enabled"], json!(true));
+        assert_eq!(merged[1]["model"], json!("mb"));
+        assert_eq!(merged[2]["id"], json!("c"));
+    }
+
+    /// 新模型（磁盘上没有）整条追加；没有 id 的脏数据直接忽略，不污染列表。
+    #[test]
+    fn prefs_merge_appends_new_and_skips_junk() {
+        let existing = vec![json!({ "id": "a", "model": "ma" })];
+        let incoming = vec![
+            json!({ "id": "new", "model": "mn" }),
+            json!({ "enabled": true }),
+            json!("不是对象"),
+        ];
+        let merged = merge_provider_prefs(&existing, &incoming);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[1]["id"], json!("new"));
+        assert_eq!(merged[1]["model"], json!("mn"));
+    }
 }

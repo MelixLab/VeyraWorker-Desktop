@@ -576,13 +576,32 @@ async fn sync_cloud_providers_inner(
     if let Some(bridge) = bridge {
         let body = serde_json::json!({ "providers": merged });
         let url = format!("{}/config/providers", bridge.server.url());
-        let _ = bridge
+        /*
+         * 热更新失败必须留痕。
+         *
+         * 以前这里是 `let _ = ...send().await`，结果整个丢掉。后果是：后端
+         * runtime 的 provider 列表是独立一份，一旦这次没推成功，两边就不一致 ——
+         * 设置里明明有这个模型，切过去后端却回 "Unknown provider"，
+         * 而用户只看到界面弹回原模型、没有任何线索。这种"静默失败"排查成本极高。
+         */
+        match bridge
             .client
             .put(&url)
             .header("authorization", format!("Bearer {}", bridge.server.token()))
             .json(&body)
             .send()
-            .await;
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                eprintln!("[cloud] provider 列表热更新成功（{} 条）", merged.len());
+            }
+            Ok(resp) => {
+                eprintln!("[cloud] provider 列表热更新被拒：HTTP {}", resp.status().as_u16());
+            }
+            Err(error) => {
+                eprintln!("[cloud] provider 列表热更新失败：{error}");
+            }
+        }
     }
 
     Ok(serde_json::json!({

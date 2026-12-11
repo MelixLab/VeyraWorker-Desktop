@@ -198,3 +198,93 @@ describe("readSseFrames", () => {
     }
   });
 });
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+function source(chunks: Uint8Array[], close = false) {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      if (close) controller.close();
+    },
+    cancel,
+  });
+  return { stream, cancel };
+}
+
+describe("SSE framing and cleanup", () => {
+  it("delivers fragmented UTF-8 and the unterminated EOF frame exactly once", async () => {
+    const text = "测🚀".repeat(5000);
+    const bytes = encode("data: " + text + "\r\ndata: 尾");
+    const chunks = Array.from({ length: Math.ceil(bytes.length / 7) }, (_, i) => bytes.subarray(i * 7, i * 7 + 7));
+    const { stream, cancel } = source(chunks, true);
+    const frame = vi.fn();
+    await readSseFrames(stream, frame);
+    expect(frame.mock.calls).toEqual([[text], ["尾"]]);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(stream.locked).toBe(false);
+  });
+
+  it("stops at DONE even with trailing data and an open connection", async () => {
+    const { stream, cancel } = source([encode("data: a\ndata: [DONE]\ndata: ignored\n")]);
+    const frame = vi.fn();
+    await readSseFrames(stream, frame);
+    expect(frame.mock.calls).toEqual([["a"], ["[DONE]"]]);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
+  });
+
+  it("rejects an oversized partial line without waiting for newline or EOF", async () => {
+    const block = new Uint8Array(65536).fill(97);
+    const { stream, cancel } = source(Array(65).fill(block));
+    const frame = vi.fn();
+    await expect(readSseFrames(stream, frame)).rejects.toThrow("line exceeds");
+    expect(frame).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
+  });
+
+  it("bounds one response before dispatching its overflowing increment", async () => {
+    const line = encode("data: " + "x".repeat(1024 * 1024 - 6) + "\n");
+    const { stream, cancel } = source(Array(65).fill(line));
+    let count = 0;
+    await expect(readSseFrames(stream, () => { count++; return true; })).rejects.toThrow("response exceeds");
+    expect(count).toBe(64);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
+  });
+
+  it("aborts a pending read without dispatching the partial tail", async () => {
+    const { stream, cancel } = source([encode("data: partial")]);
+    const controller = new AbortController();
+    const frame = vi.fn();
+    const reading = readSseFrames(stream, frame, controller.signal);
+    await Promise.resolve();
+    controller.abort();
+    await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+    expect(frame).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
+  });
+
+  it("accepts comment heartbeats after content without counting them as progress", async () => {
+    vi.useFakeTimers();
+    try {
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(encode("data: a\n"));
+          for (const ms of [8, 16, 24]) setTimeout(() => c.enqueue(encode(": ping\n")), ms);
+        },
+      });
+      const frame = vi.fn(() => true);
+      const check = expect(readSseFrames(stream, frame, undefined, 10, 100, 30)).rejects.toThrow("no new output");
+      await vi.advanceTimersByTimeAsync(31);
+      await check;
+      expect(frame.mock.calls).toHaveLength(1);
+      expect(stream.locked).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

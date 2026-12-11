@@ -1,0 +1,28 @@
+.mc-mobile__alert {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--danger);
+  background: var(--danger-surface);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-caption);
+}
+.mc-mobile__status, .mc-mobile__pairing, .mc-mobile__empty {
+  color: var(--fg-subtle);
+  font-size: var(--fs-caption);
+}
+.mc-mobile__pairing, .mc-mobile__empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+}
+.mc-mobile__pairing svg { max-width: 100%; height: auto; }
+.mc-mobile__pairing p { margin: 6px 0 0; }
+.mc-mobile__device, .mc-mobile__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mc-mobile__device { padding: 13px 16px; }
+.mc-mobile__device + .mc-mobile__device { border-top: 1px solid var(--border); }
+.mc-mobile__device code { flex: 1 1 20ch; overflow-wrap: anywhere; min-width: 0; }

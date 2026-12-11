@@ -891,7 +891,7 @@ describe("AgentRuntime active provider", () => {
     await runtime.newSession();
     expect(runtime.activeProviderId).toBe("on");
     // 停用的服务商不能被显式切回来：UI 与引擎必须落在同一个模型上
-    expect(() => runtime.setActiveProvider("off")).toThrow(/disabled/);
+    await expect(runtime.setActiveProvider("off")).rejects.toThrow(/disabled/);
   });
 });
 
@@ -1111,7 +1111,7 @@ describe("AgentRuntime provider switching", () => {
     await runtime.prompt("hi");
     expect(runtime.getContextUsage()).toMatchObject({ source: "usage", usedTokens: 500 });
 
-    runtime.setActiveProvider("b");
+    await runtime.setActiveProvider("b");
     const usage = runtime.getContextUsage();
     expect(usage.source).toBe("estimate"); // 旧模型的真实用量不再代表当前上下文
     expect(usage.contextWindow).toBe(8_000);

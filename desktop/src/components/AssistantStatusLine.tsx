@@ -72,7 +72,7 @@ export function AssistantStatusLine({
           {formatDuration(elapsed)}
         </span>
       ) : null}
-      {credits > 0 ? (
+      {credits != null && credits > 0 ? (
         <span className="mc-statusline__credits" aria-hidden="true">
           {t("status.creditsUsed", { value: formatCredits(credits) })}
         </span>

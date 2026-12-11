@@ -1,25 +1,39 @@
 /*
  * 审批卡片：贴在输入框上方的一张小卡片，不再是盖住整屏的模态弹窗。
- * 视觉上要「显眼但不吵」——边框略强调，底色跟输入区一致。
+ *
+ * 视觉基调：跟输入框/项目条一致的**中性**表面色，只在「允许」按钮上留一点
+ * 品牌色。之前是整块浅蓝底 + 蓝边框 + 蓝色图标，在暖色主题里非常跳，
+ * 像贴了一张别的 App 的卡片。
  */
+
+/* 外两层与 Composer 内部同构：wrap 给左右 20px，stack 用 --content-max 居中 */
+.mc-approvalwrap {
+  flex-shrink: 0;
+  padding: 0 20px;
+}
+
+.mc-approvalstack {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
 .mc-approvalcard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 0 0 10px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--accent, #4a7dff) 34%, var(--border));
+  gap: 9px;
+  margin: 0 0 8px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg, 12px);
-  background: color-mix(in srgb, var(--accent, #4a7dff) 5%, var(--surface));
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  background: var(--surface);
   outline: none;
-  animation: mc-approvalcard-in 160ms var(--ease, ease-out);
+  animation: mc-approvalcard-in 150ms var(--ease, ease-out);
 }
 
 @keyframes mc-approvalcard-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -33,10 +47,11 @@
   }
 }
 
+/* ---- 头部：图标 + 标题 ---- */
 .mc-approvalcard__head {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
 }
 
 .mc-approvalcard__icon {
@@ -44,11 +59,12 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--accent, #4a7dff) 14%, transparent);
-  color: var(--accent, #4a7dff);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  /* 中性底：只有「高风险」才切成警示色 */
+  background: var(--surface-hover);
+  color: var(--fg-subtle);
 }
 
 .mc-approvalcard__icon[data-tone="high"] {
@@ -59,14 +75,14 @@
 .mc-approvalcard__titles {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
   flex: 1;
 }
 
 .mc-approvalcard__title {
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: var(--fw-medium, 500);
   color: var(--fg);
   line-height: 1.45;
   word-break: break-word;
@@ -74,30 +90,31 @@
 
 .mc-approvalcard__agent {
   font-size: var(--fs-xs);
-  color: var(--fg-subtle);
+  color: var(--fg-subtlest);
 }
 
 .mc-approvalcard__risk {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex: none;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
   font-size: var(--fs-xs);
-  background: color-mix(in srgb, var(--warn, #d98b2b) 14%, transparent);
+  background: color-mix(in srgb, var(--warn, #d98b2b) 12%, transparent);
   color: var(--warn, #d98b2b);
 }
 
 .mc-approvalcard__risk[data-level="high"] {
-  background: color-mix(in srgb, var(--danger, #d9534f) 14%, transparent);
+  background: color-mix(in srgb, var(--danger, #d9534f) 12%, transparent);
   color: var(--danger, #d9534f);
 }
 
+/* ---- 正文 ---- */
 .mc-approvalcard__body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .mc-approvalcard__action {
@@ -109,15 +126,15 @@
 .mc-approvalcard__deskhint {
   margin: 0;
   font-size: var(--fs-xs);
-  line-height: 1.6;
-  color: var(--fg-subtle);
+  line-height: 1.55;
+  color: var(--fg-subtlest);
 }
 
 .mc-approvalcard__reason,
 .mc-approvalcard__stale {
   margin: 0;
   font-size: var(--fs-xs);
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--fg-muted);
 }
 
@@ -127,9 +144,9 @@
 
 .mc-approvalcard__code {
   display: block;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: var(--radius-md, 8px);
-  background: var(--surface-sunken, var(--surface));
+  background: var(--bg-sunken, var(--bg));
   border: 1px solid var(--border);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-xs);
@@ -140,33 +157,33 @@
 
 .mc-approvalcard__why {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   font-size: var(--fs-xs);
-  line-height: 1.7;
-  color: var(--fg-subtle);
+  line-height: 1.6;
+  color: var(--fg-subtlest);
 }
 
 .mc-approvalcard__diff {
   margin: 0;
-  max-height: 200px;
+  max-height: 180px;
   overflow: auto;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border-radius: var(--radius-md, 8px);
-  background: var(--surface-sunken, var(--surface));
+  background: var(--bg-sunken, var(--bg));
   border: 1px solid var(--border);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-xs);
-  line-height: 1.55;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .mc-approvalcard__feedback {
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 9px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 8px);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-sm);
@@ -181,20 +198,21 @@
   outline-offset: -1px;
 }
 
+/* ---- 底栏 ---- */
 .mc-approvalcard__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .mc-approvalcard__remember {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: var(--fs-xs);
-  color: var(--fg-subtle);
+  color: var(--fg-subtlest);
   cursor: pointer;
   user-select: none;
 }
@@ -202,45 +220,49 @@
 .mc-approvalcard__remember input {
   accent-color: var(--accent, #4a7dff);
   cursor: pointer;
+  margin: 0;
 }
 
 .mc-approvalcard__actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   margin-left: auto;
 }
 
 .mc-approvalcard__btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
+  gap: 4px;
+  padding: 5px 12px;
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: transparent;
   color: var(--fg-muted);
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
   transition:
-    background-color var(--dur, 150ms) var(--ease, ease),
-    color var(--dur, 150ms) var(--ease, ease);
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
 }
 
 .mc-approvalcard__btn:hover {
   color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 6%, var(--surface));
+  border-color: var(--border-strong, var(--border));
+  background: var(--surface-hover);
 }
 
+/* 「允许」是主操作：唯一保留品牌色的元素 */
 .mc-approvalcard__btn[data-variant="primary"] {
   border-color: transparent;
-  background: var(--accent, #4a7dff);
-  color: #fff;
+  background: var(--brand, var(--accent, #4a7dff));
+  color: var(--brand-fg, #fff);
 }
 
 .mc-approvalcard__btn[data-variant="primary"]:hover {
-  background: color-mix(in srgb, var(--accent, #4a7dff) 88%, #000);
-  color: #fff;
+  background: color-mix(in srgb, var(--brand, var(--accent, #4a7dff)) 88%, #000);
+  color: var(--brand-fg, #fff);
 }
 
 .mc-approvalcard__btn:focus-visible {

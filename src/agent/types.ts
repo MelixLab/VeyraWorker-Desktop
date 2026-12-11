@@ -112,6 +112,14 @@ export type MeowEvent = AgentEventMeta &
   | { type: "thinking_complete"; sessionId: string; thinkingMs: number }
   | { type: "tool_started"; sessionId: string; callId: string; tool: string; input: unknown }
   | {
+      /** 生图进度：前端用它画粉色光晕百分比框 */
+      type: "image_gen_progress";
+      sessionId: string;
+      callId: string;
+      percent: number;
+      model: string;
+    }
+  | {
       type: "tool_output";
       sessionId: string;
       callId: string;
@@ -997,6 +1005,13 @@ export type ToolResult = {
    * runtime 用独立 roundId 上报，避免覆盖主回合样本或污染缓存命中率。
    */
   usage?: TokenUsage;
+  /**
+   * 这次工具调用花掉的积分（当前只有 generate_image 会有）。
+   *
+   * 生图是**按张计费**，不消耗 token，所以没法用 token 口径折算 ——
+   * 必须由工具自己报一个数，前端把它累加进本轮「已用积分」。
+   */
+  credits?: number;
   /** 内部用：run_command 被写沙箱拒绝的证据；不进入模型可见输出。 */
   sandboxDenial?: SandboxDenial;
   /**

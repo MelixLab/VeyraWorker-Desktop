@@ -81,9 +81,29 @@ async fn send_with_heal(
     match first {
         Ok(resp) => Ok(resp),
         Err(err) => {
-            eprintln!("[bridge] 请求失败，尝试拉起后端：{err}");
+            /*
+             * 请求报错（连接被拒 / 超时）不一定代表进程死了：
+             * 最常见的是「进程活着但事件循环卡死」—— 连接能建立、请求发得出去，
+             * 但永远收不到响应，reqwest 一直等到超时才报错。
+             *
+             * 光靠 ensure_alive 没用：它只看进程在不在，进程还在就直接返回 true，
+             * 于是不会重启，用户就卡在那儿。这里补一道健康探测：
+             * 探不通就把卡死的实例杀掉重起。
+             */
+            eprintln!("[bridge] 请求失败，检查后端是否还能响应：{err}");
+            let healthy = bridge.server.is_responsive();
+            if !healthy {
+                eprintln!("[bridge] 后端无响应（可能已卡死），尝试重启");
+            }
             if !bridge.server.ensure_alive() {
                 return Err(format!("请求后端失败，且自动重启未成功：{err}"));
+            }
+            if !healthy {
+                /*
+                 * 进程活着但探不通：ensure_alive 会认为「还活着」直接返回 true，
+                 * 什么都没做。这种情况必须强制重启，否则后面每个请求都会再卡一遍。
+                 */
+                bridge.server.force_restart();
             }
             send_once(&bridge, path, method, headers, raw_body)
                 .await
@@ -100,11 +120,11 @@ async fn send_once(
     raw_body: Option<Vec<u8>>,
 ) -> Result<reqwest::Response, String> {
     // url 与 token 每次都重新读：后端自愈换过地址也能指向新实例
-    let url = if path.starts_with("http://") || path.starts_with("https://") {
-        path.to_string()
-    } else {
-        format!("{}{}", bridge.server.url(), path)
-    };
+    // Never attach the desktop management bearer to a renderer-selected origin.
+    if !path.starts_with('/') || path.starts_with("//") || path.contains('\\') {
+        return Err("Expected a local sidecar route".to_string());
+    }
+    let url = format!("{}{}", bridge.server.url(), path);
 
     let mut req = match method {
         "POST" => bridge.client.post(&url),
@@ -252,7 +272,11 @@ pub fn veyra_restart_server(app: AppHandle) -> Result<(), String> {
     std::thread::spawn(move || {
         let bridge = app.state::<Arc<Bridge>>();
         bridge.server.stop();
-        match crate::sidecar::start() {
+        // 手动重启也沿用原端口/token，否则前端 assetUrl 缓存立刻失效（图片全碎）
+        let old_url = bridge.server.url();
+        let old_token = bridge.server.token();
+        let old_port = old_url.rsplit(':').next().map(|s| s.to_string());
+        match crate::sidecar::restart_with(old_port, Some(old_token)) {
             Ok(server) => {
                 let next = Arc::new(Bridge {
                     server,

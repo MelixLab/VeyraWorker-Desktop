@@ -53,6 +53,8 @@ export type TurnUsageTotals = {
   cacheWriteTokens: number;
   /** input + output：悬停卡片里「使用 Token」的展示口径 */
   totalTokens: number;
+  /** 本轮消耗的积分（云端模型才有时给出） */
+  credits?: number;
 };
 
 export type MeowEvent = {
@@ -107,6 +109,13 @@ export type MeowEvent = {
   spilled?: string;
   /** tool_output：工具返回的图片（截图类），工具行直接展示给用户 */
   images?: Array<{ data: string; mimeType: string }>;
+  /**
+   * tool_output：该工具调用花掉的积分（当前只有 generate_image 会带）。
+   * 生图按张计费、不走 token，所以必须由后端显式报数，前端才能算进本轮「已用」。
+   */
+  credits?: number;
+  /** image_gen_progress：生图进度百分比（模型名复用下方 model 字段） */
+  percent?: number;
   /** assistant_delta / message_complete：思考时长（毫秒） */
   thinkingMs?: number;
   ok?: boolean;
@@ -837,11 +846,54 @@ export type UpdateCheckResult =
   | { ok: false; current: string; error: string };
 
 /**
- * 检查更新：走主进程拉 GitCode releases。
- * 渲染进程直连 api.gitcode.com 会被 CORS 拦（file:// 源），所以必须绕 IPC。
+ * 检查更新：走主进程查 GitHub Release。
+ *
+ * 返回结构必须和后端（src-tauri/src/updater.rs）对齐：
+ *   后端给 { available, version, name, url, publishedAt, notes, assets, asset, current }
+ *   前端旧契约要 { ok, hasUpdate, latest, current } / { ok:false, error }
+ * 这里做一次映射，别让两个形状互相猜。
  */
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
-  return window.veyra.checkUpdate();
+  const raw = (await window.veyra.checkUpdate({ manual: true })) as
+    | {
+        available?: boolean;
+        version?: string;
+        current?: string;
+        name?: string;
+        url?: string;
+        publishedAt?: string;
+        notes?: string;
+        assets?: UpdateAsset[];
+        asset?: UpdateAsset | null;
+        error?: string;
+      }
+    | undefined;
+
+  const current = String(raw?.current ?? "");
+
+  if (!raw) {
+    return { ok: false, current, error: "更新服务没有返回任何数据" };
+  }
+  if (raw.error) {
+    return { ok: false, current, error: raw.error };
+  }
+
+  const latest: UpdateInfo = {
+    version: String(raw.version ?? ""),
+    name: String(raw.name ?? raw.version ?? ""),
+    url: String(raw.url ?? ""),
+    publishedAt: String(raw.publishedAt ?? ""),
+    notes: String(raw.notes ?? ""),
+    assets: raw.assets ?? [],
+    asset: raw.asset ?? null,
+  };
+
+  return {
+    ok: true,
+    current,
+    latest,
+    hasUpdate: raw.available === true,
+  };
 }
 
 /** 已导入的自定义字体（外观设置用） */
@@ -977,6 +1029,17 @@ export type ProviderSettings = {
   nativeCompaction?: boolean;
   /** 是否出现在输入框的模型列表里 */
   enabled?: boolean;
+  /**
+   * 云端模型当前是否可用（凌汐托管模型专用，其他 provider 不设）。
+   * false 时选择器里显示「不可用」且不可点选。
+   */
+  available?: boolean;
+  /** 云端模型的积分倍率（只读，来自 /api/v1/agent/me） */
+  multiplier?: number;
+  /** 云端模型首字延迟（ms，只读） */
+  ttftMs?: number;
+  /** 云端模型是否被标记为推荐最优 */
+  best?: boolean;
 };
 
 export type GithubAuthStatus = {
@@ -2477,6 +2540,16 @@ type TimelineTool = {
   durationMs?: number;
   /** 工具返回的截图（浏览器截图等）：工具行直接展示，点击放大 */
   images?: TimelineImage[];
+  /** 生图进行中：粉色光晕框的百分比（0-100） */
+  imageProgress?: number;
+  /** 生图所用模型显示名 */
+  imageModel?: string;
+  /**
+   * 画幅比例（"1:1" / "16:9" …）。
+   * 生图进度框按这个比例画，用户一眼能看出这张图是横的还是竖的 ——
+   * 固定画成正方形的话，出图后画面突然变形，很突兀。
+   */
+  imageAspect?: string;
 };
 
 /** 报错条目：跟在消息流里展示（类似模型发出的报错），不再是顶部横幅 */
@@ -3155,4 +3228,3 @@ export async function openAutomationSession(sessionId: string): Promise<void> {
 export function onAutomationsChanged(listener: (list: Automation[]) => void): () => void {
   return window.veyra.onAutomationsChanged(listener);
 }
-

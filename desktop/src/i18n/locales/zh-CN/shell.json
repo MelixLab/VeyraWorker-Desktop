@@ -275,7 +275,7 @@
     "actKeys": "发送按键 {{keys}}",
     "actType": "输入文本「{{text}}」",
     "actGeneric": "执行 {{tool}}",
-    "desktopHint": "Agent 会在这个窗口里点击、输入或读取控件。它不会抢走你的鼠标焦点，但屏幕上会发生真实的操作。",
+    "desktopHint": "不抢焦点，但屏幕上会发生真实的操作。",
     "sandboxEscape": "命令被沙箱拦下，需要在沙箱外重跑：{{detail}}",
     "stale": "目标文件在审批期间被改动了，预览已重新生成，请再确认一次。",
     "feedbackPlaceholder": "告诉 Agent 为什么不行（可留空）",

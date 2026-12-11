@@ -62,6 +62,40 @@ function trimIncompleteUtf8Tail(buffer: Buffer): Buffer {
   return buffer;
 }
 
+/**
+ * 复用的 UTF-8 解码器。
+ *
+ * **这是「一跑终端命令就整个卡死」的元凶。**
+ *
+ * 以前 decodeOutputSegment 每段都 `new TextDecoder("utf-8", { fatal: true })`，
+ * 而 decodeCommandOutput 是**按行**分段的 —— 1MB 输出、几万行，就会创建几万个
+ * TextDecoder 实例。每个实例的构造要初始化 ICU 状态，实测几百微秒到毫秒级，
+ * 几万个串起来就是几十秒的纯同步 CPU，事件循环被彻底占死：
+ * 界面「动画还在动但点什么都没反应」、请求全部超时、只能等系统强杀后端。
+ *
+ * TextDecoder 只要不传 stream:true，每次 decode 都是独立的全量解码，
+ * 完全可以复用同一个实例 —— 行为不变，成本从「每段一次构造」降到「全程一次」。
+ */
+const utf8FatalDecoder = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * 旧码页解码器同样要复用。
+ *
+ * 以前 decodeCommandOutput 里 `new TextDecoder(legacyLabel)` 也是每次调用建一个，
+ * 而它内部还要按行分段、逐段解码 —— 构造次数同样是「行数」级别。
+ * 按 label 缓存，全局只会建出有限几个。
+ */
+const legacyDecoders = new Map<string, TextDecoder>();
+function legacyDecoder(label: string | undefined): TextDecoder | undefined {
+  if (!label) return undefined;
+  let decoder = legacyDecoders.get(label);
+  if (!decoder) {
+    decoder = new TextDecoder(label);
+    legacyDecoders.set(label, decoder);
+  }
+  return decoder;
+}
+
 function decodeOutputSegment(segment: Buffer, legacy: TextDecoder | undefined): string {
   if (!segment.length) return "";
   let ascii = true;
@@ -73,7 +107,7 @@ function decodeOutputSegment(segment: Buffer, legacy: TextDecoder | undefined): 
   }
   if (ascii) return segment.toString("latin1");
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(segment);
+    return utf8FatalDecoder.decode(segment);
   } catch {
     return legacy ? legacy.decode(segment) : segment.toString("utf8");
   }
@@ -87,20 +121,20 @@ function decodeOutputSegment(segment: Buffer, legacy: TextDecoder | undefined): 
 export function decodeCommandOutput(buffer: Buffer, legacyLabel?: string): string {
   if (!buffer.length) return "";
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    return utf8FatalDecoder.decode(buffer);
   } catch {
     // 采集上限/超时可能停在多字节字符中间：整体失败后才尝试剪掉残尾重试，
     // 不能先剪——GBK 的末字节也可能落在 UTF-8 前导字节区间（0xC2–0xF4）。
     const trimmed = trimIncompleteUtf8Tail(buffer);
     if (trimmed.length !== buffer.length) {
       try {
-        return new TextDecoder("utf-8", { fatal: true }).decode(trimmed);
+        return utf8FatalDecoder.decode(trimmed);
       } catch {
         // 不是截断的 UTF-8，继续走逐段回退
       }
     }
   }
-  const legacy = legacyLabel ? new TextDecoder(legacyLabel) : undefined;
+  const legacy = legacyDecoder(legacyLabel);
   const parts: string[] = [];
   let start = 0;
   for (let index = 0; index <= buffer.length; index += 1) {

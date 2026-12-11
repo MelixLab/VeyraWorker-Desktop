@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">VeyraWorker mobile Work</string>
+    <string name="read_only">配对或使用令牌连接</string>
+    <string name="host_hint">服务器地址（例如 https://relay.example）</string>
+    <string name="token_hint">访问令牌</string>
+    <string name="connect">连接</string>
+    <string name="invalid">请输入 HTTPS 服务器地址（不含路径）和访问令牌。</string>
+    <string name="disconnect">断开连接</string>
+    <string name="disconnected">已断开连接</string>
+    <string name="connecting">正在连接…</string>
+    <string name="loading">正在加载…</string>
+    <string name="offline">网络不可用</string>
+    <string name="denied">访问被拒绝，请检查访问令牌。</string>
+    <string name="retry">连接中断，%1$d 秒后重试</string>
+    <string name="sessions">会话（%1$d）</string>
+    <string name="assistant_role">助手</string>
+    <string name="user_role">用户</string>
+</resources>

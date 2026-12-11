@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuLogIn, LuLogOut, LuCheck } from "react-icons/lu";
 import { RouteSwitchGuide } from "./RouteSwitchGuide";
-import "./RailAccount.css";
+import { AccountAvatar, AccountIdentity } from "./AccountIdentity";
 
 type Account = {
   ok?: boolean;
@@ -18,7 +18,10 @@ type Account = {
 type SigninState = {
   ok?: boolean;
   signedToday?: boolean;
+  /** 签到后的余额 */
   credits?: number;
+  /** 本次签到实际发放的积分（后端字段名是 granted） */
+  granted?: number;
   nextAt?: number;
   error?: string;
 };
@@ -51,6 +54,9 @@ const api = () =>
     routes?: () => Promise<RouteState>;
     routesRefresh?: () => Promise<RouteState>;
     routesPin?: (origin: string) => Promise<RouteState>;
+    /** 等待用户在主站切好节点（轮询），成功后线路自动生效 */
+    routesWait?: (target: string, timeoutSec: number) => Promise<unknown>;
+    getSettings?: () => Promise<unknown>;
   };
 
 /** 左下角账户：头像 + 积分角标，点开是签到 / 退出 */
@@ -115,16 +121,43 @@ export function RailAccount() {
       if (next.loggedIn && me.signinStatus) {
         setSignin(await me.signinStatus());
       }
+      return next;
     } catch {
       setAccount({ loggedIn: false });
+      return { loggedIn: false };
     }
   }, []);
 
+  /*
+   * 启动阶段 sidecar 可能还没握手完：这时 account() 会返回未登录（甚至抛错），
+   * 头像区就显示成「登录」状态 —— 看起来像账号凭空消失了，而且原来要等
+   * 5 分钟才有下一次重试。
+   *
+   * 现在：首次读不到就快速重试几次（1s / 2s / 4s / 8s），拿到登录态就停。
+   * 这不影响已登录用户 —— 第一次能读到就直接结束。
+   */
   useEffect(() => {
-    void refresh();
-    // 每 5 分钟刷新一次积分
-    const timer = window.setInterval(() => void refresh(), 300_000);
-    return () => window.clearInterval(timer);
+    let alive = true;
+    let timer: number | undefined;
+
+    const attempt = async (retries: number) => {
+      const result = await refresh();
+      if (!alive) return;
+      if (result?.loggedIn) return;
+      if (retries <= 0) return;
+      const delay = 1000 * 2 ** (4 - retries);
+      timer = window.setTimeout(() => void attempt(retries - 1), delay);
+    };
+
+    void attempt(4);
+
+    // 之后每 5 分钟刷新一次积分
+    const interval = window.setInterval(() => void refresh(), 300_000);
+    return () => {
+      alive = false;
+      if (timer) window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
   }, [refresh]);
 
   // 登录后读一次线路状态
@@ -198,13 +231,27 @@ export function RailAccount() {
     try {
       const result = await me.signin();
       if (result.ok) {
+        /*
+         * 后端返回两个数：
+         *   credits —— 签到**之后**的余额（930）
+         *   granted —— 本次实际发放的积分（100）
+         * 原来这里取了 result.credits，于是提示成「签到成功，+930 积分」，
+         * 把总余额当成了本次奖励。有 granted 就用 granted，
+         * 老版本后端没这个字段时再退回差值兜底。
+         */
+        const granted = Number(
+          result.granted ??
+            (result.credits != null && account?.credits != null
+              ? Number(result.credits) - Number(account.credits)
+              : 0),
+        );
         setMsg(
           t("account.signed", {
             defaultValue: "签到成功，+{{n}} 积分",
-            n: Number(result.credits ?? 0),
+            n: granted,
           }),
         );
-        setSignin({ ok: true, signedToday: true, credits: result.credits });
+        setSignin({ ok: true, signedToday: true, credits: result.credits, granted });
         await refresh();
       } else {
         setMsg(result.error ?? t("account.signFailed", { defaultValue: "签到失败" }));
@@ -229,13 +276,7 @@ export function RailAccount() {
         aria-label={t("account.aria", { defaultValue: "账户" })}
         onClick={() => setOpen((v) => !v)}
       >
-        {loggedIn && account?.avatar ? (
-          <img className="mc-railacct__avatar" src={account.avatar} alt="" draggable={false} />
-        ) : (
-          <span className="mc-railacct__avatar mc-railacct__avatar--empty">
-            <LuLogIn size={15} />
-          </span>
-        )}
+        <AccountAvatar src={loggedIn ? account?.avatar : undefined} />
         {loggedIn ? <span className="mc-railacct__badge">{credits}</span> : null}
       </button>
 
@@ -243,21 +284,11 @@ export function RailAccount() {
         <div className="mc-railacct__panel" role="dialog">
           {loggedIn ? (
             <>
-              <div className="mc-railacct__head">
-                {account?.avatar ? (
-                  <img className="mc-railacct__big" src={account.avatar} alt="" draggable={false} />
-                ) : (
-                  <span className="mc-railacct__big mc-railacct__big--empty" />
-                )}
-                <div className="mc-railacct__meta">
-                  <span className="mc-railacct__name">{name}</span>
-                  <span className="mc-railacct__line">
+              <AccountIdentity name={name} src={account?.avatar}>
                     {t("account.credits", { defaultValue: "积分" })} <b>{credits}</b>
                     {plan ? <em> · {plan}</em> : null}
                     {account?.vip ? <em> · VIP</em> : null}
-                  </span>
-                </div>
-              </div>
+                  </AccountIdentity>
 
               <div className="mc-railacct__rows">
                 <button

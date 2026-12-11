@@ -1,0 +1,17 @@
+<resources>
+    <!-- Matches desktop/src/theme/tokens.css: chrome, canvas, foreground and accent. -->
+    <style name="WorkTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D0D0D</item>
+        <item name="android:colorBackground">#0D0D0D</item>
+        <item name="android:statusBarColor">#0A0A0A</item>
+        <item name="android:navigationBarColor">#0A0A0A</item>
+        <item name="android:textColorPrimary">#F5F5F5</item>
+        <item name="android:colorAccent">#0C77FF</item>
+        <item name="android:alertDialogTheme">@style/WorkDialog</item>
+    </style>
+    <style name="WorkDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#1E1E1E</item>
+        <item name="android:textColorPrimary">#F5F5F5</item>
+        <item name="android:colorAccent">#0C77FF</item>
+    </style>
+</resources>

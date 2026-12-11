@@ -35,7 +35,26 @@ export default defineConfig({
     host: "127.0.0.1",
     // Vite 8 会把这个开关编进 HMR 客户端，不显式给出会替换成 undefined
     forwardConsole: false,
-    watch: { ignored: ["**/src-tauri/**", "**/src/**", "**/node_modules/**"] },
+    /*
+     * 只忽略「不该触发前端重载」的目录：Rust 侧、Node agent 内核、依赖。
+     *
+     * 这里以前用的是宽 glob，其中一个模式会匹配任何含 src 段的路径；
+     * 而 root 是 ./desktop，于是 desktop 下的前端源码全被忽略，
+     * chokidar 压根不监听这些文件：改 CSS / TSX 保存后页面纹丝不动，
+     * 表现为「热更新完全失效，必须重启 dev」。
+     *
+     * 改成绝对路径精确点名那三个目录，不再用宽 glob。
+     */
+    watch: {
+      ignored: [
+        fileURLToPath(new URL("./src-tauri/**", import.meta.url)),
+        fileURLToPath(new URL("./src/**", import.meta.url)),
+        fileURLToPath(new URL("./node_modules/**", import.meta.url)),
+        "**/.git/**",
+        "**/dist/**",
+        "**/dist-ui/**",
+      ],
+    },
   },
   resolve: {
     alias: {

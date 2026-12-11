@@ -207,6 +207,8 @@ declare global {
         };
       }): Promise<Settings>;
       onEvent(listener: (event: MeowEvent) => void): () => void;
+      /** 后端被自愈重启（崩溃或卡死）：前端需要重新同步当前会话 */
+      onBackendRestarted(listener: () => void): () => void;
       /** 模型规则：主进程定期从 ZCode 内置配置同步（档位 / 上下文 / 输出 / 图片输入） */
       getModelProfiles(): Promise<ModelProfilesPayload | null>;
       onModelProfiles(listener: (payload: ModelProfilesPayload) => void): () => void;
@@ -312,7 +314,7 @@ declare global {
       /** 商店版（MSIX）：更新由 Microsoft Store 接管，界面隐藏自动检查与手动检查入口 */
       readonly storeManaged: boolean;
       /** 检查更新：主进程请求 GitCode releases 并比较版本 */
-      checkUpdate(): Promise<UpdateCheckResult>;
+      checkUpdate(payload?: { manual?: boolean }): Promise<UpdateCheckResult>;
       /** 下载更新包（主进程流式下载） */
       downloadUpdate(payload: { url: string; fileName: string }): Promise<{ path: string; size: number }>;
       /** 打开已下载的安装包 */
@@ -474,6 +476,58 @@ declare global {
       onEnsureJobTab(listener: (payload: { id: string; command: string }) => void): () => void;
       onTermData(listener: (payload: { id: string; data: string }) => void): () => void;
       onTermExit(listener: (payload: { id: string; code: number }) => void): () => void;
+
+      // ---------------------------------------------------------------- 凌汐云端
+      /** 当前登录状态 + 昵称 + 余额（未登录时 loggedIn=false） */
+      account(): Promise<{
+        ok?: boolean;
+        loggedIn?: boolean;
+        name?: string;
+        nickname?: string;
+        avatar?: string | null;
+        credits?: number;
+        error?: string;
+      }>;
+      /** 每日签到：granted 是本次奖励，credits 是签到后的余额 */
+      signin(): Promise<{
+        ok?: boolean;
+        granted?: number;
+        credits?: number;
+        nextAt?: number;
+        error?: string;
+      }>;
+      signinStatus(): Promise<{
+        ok?: boolean;
+        signed?: boolean;
+        nextAt?: number;
+        error?: string;
+      }>;
+      /**
+       * 拉云端模型并写进 settings.providers（只替换 lingxi: 前缀的那些）。
+       * count 只统计云端模型条数，不含用户自建的服务商。
+       */
+      syncCloudProviders(): Promise<{
+        ok?: boolean;
+        count?: number;
+        providerId?: string;
+        base?: unknown;
+        error?: string;
+      }>;
+      /** 线路探测 / 切节点：host/routes.mjs 的输出透传 */
+      routes(): Promise<Json>;
+      routesRefresh(): Promise<Json>;
+      /** 固定到某个节点（先探测再判断，未知节点会报错） */
+      routesPin(origin: string): Promise<Json>;
+      /**
+       * 轮询等待用户在主站手动切到 target 节点。
+       * 服务端限流，客户端无法自行 handoff，只能引导用户去主站切完再检测。
+       */
+      routesWait(
+        target: string,
+        timeoutSec: number,
+      ): Promise<{ ok?: boolean; active?: string; reason?: string; error?: string }>;
+      routesAdd(origin: string, name: string): Promise<Json>;
+      routesRemove(origin: string): Promise<Json>;
     };
   }
 }

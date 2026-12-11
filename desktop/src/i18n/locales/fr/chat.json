@@ -343,6 +343,10 @@
     "tokens": "Tokens utilisés",
     "time": "Heure de la conversation",
     "creditsUsed": "{{value}} consommé",
-    "creditsHint": "Crédits consommés pour ce tour"
+    "creditsHint": "Crédits consommés pour ce tour",
+    "deleteDialogTitle": "Supprimer ce tour ?",
+    "deleteDialogDesc": "La question et la réponse de ce tour seront supprimées. La conversation et les autres tours restent intacts. Action irréversible.",
+    "cancel": "Annuler",
+    "deleteConfirm": "Supprimer le tour"
   }
 }
