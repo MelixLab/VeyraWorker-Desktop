@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "Thinking process",
     "thinkingInProgress": "Thinking…",
-    "thinkingDone": "Thought"
+    "thinkingDone": "Thought",
+    "incomplete": "The reply may be incomplete. Send “continue” to resume.",
+    "regenerate": "Regenerate"
   },
   "status": {
     "idle": "Snacking for free",

@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "Agent 叫什么？",
+    "desc": "给它起个名字，之后它会用这个名字介绍自己。留空也可以。",
+    "label": "Agent 名称",
+    "placeholder": "例如：小维 / Veyra",
+    "hint": "最多 40 个字符，随时可在设置里修改。"
+  },
+  "userName": {
+    "title": "Agent 叫你什么？",
+    "desc": "告诉它该怎么称呼你，比如名字或昵称。留空也可以。",
+    "label": "你的称呼",
+    "placeholder": "例如：阿银 / 老板",
+    "hint": "最多 40 个字符，随时可在设置里修改。"
+  },
   "provider": {
     "title": "选择 AI 服务商",
     "searchLabel": "搜索服务商",

@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "Raisonnement",
     "thinkingInProgress": "Réflexion…",
-    "thinkingDone": "Réflexion"
+    "thinkingDone": "Réflexion",
+    "incomplete": "La réponse est peut-être incomplète. Envoyez « continuer » pour reprendre.",
+    "regenerate": "Régénérer"
   },
   "status": {
     "idle": "Goûter gratuit",

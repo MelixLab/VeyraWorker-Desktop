@@ -415,7 +415,10 @@ declare global {
       /** 用系统默认浏览器打开本地 HTML 文件 */
       openInBrowser(path: string): Promise<string | null>;
       /** 弹系统通知（任务完成 / 中止 / 中断 / 出错） */
-      notify(title: string, body: string): Promise<string | null>;
+      /** 弹系统通知（任务完成 / 中止 / 中断 / 出错）；filePath 用于点击后切回对应会话 */
+      notify(title: string, body: string, filePath?: string): Promise<string | null>;
+      /** 通知被点击：带回触发通知的会话路径（Tauri 专有） */
+      onNotifyClick?(handler: (payload: { filePath?: string }) => void): () => void;
 
       /** 自动化（定时任务）：列表 / 保存 / 删除 / 启停 / 立即运行 / 打开历史会话 */
       listAutomations(): Promise<Automation[]>;

@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "思考过程",
     "thinkingInProgress": "思考中…",
-    "thinkingDone": "已思考"
+    "thinkingDone": "已思考",
+    "incomplete": "回复可能没有输完，发送「继续」可以接着写。",
+    "regenerate": "重新生成"
   },
   "status": {
     "idle": "吃白饭中",

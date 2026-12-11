@@ -638,6 +638,7 @@ export function MessageList({
   }, [scrollApiRef, applyStatusPin, markProgrammaticScroll, stopFollow]);
 
   // turn-info 不在流里平铺渲染，改由每轮末尾的 TurnInfoBar 承载
+
   const renderItem = (item: TimelineItem) =>
     item.kind === "compaction" ? (
       tailCompactionKeys.has(item.key) ? null : (
@@ -742,6 +743,7 @@ export function MessageList({
             content={item.content}
             messageIndex={item.messageIndex}
             streaming={item.streaming}
+            incomplete={item.incomplete}
             onOpenFile={openFile}
           />
         ) : null}

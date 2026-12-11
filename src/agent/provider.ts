@@ -512,7 +512,28 @@ export function utilityProvider(
     | "learning"
     | "suggestion" = "compaction",
 ): ProviderConfig {
-  return { ...provider, maxTokens, reasoningEffort: undefined, thinkingBudget: undefined };
+  return {
+    ...provider,
+    maxTokens,
+    reasoningEffort: undefined,
+    thinkingBudget: undefined,
+    ...(provider.extraBody ? { extraBody: disableThinkingFlags(provider.extraBody) } : {}),
+  };
+}
+
+/**
+ * 用户自定义 extraBody 里如果有思考开关（Qwen/dashscope 的 enable_thinking、
+ * vLLM 的 chat_template_kwargs），辅助请求把它显式关掉。只改用户已经写了的键，
+ * 不新增字段 —— 严格网关不会因为不认识的参数报 400。
+ */
+function disableThinkingFlags(extraBody: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...extraBody };
+  if ("enable_thinking" in next) next.enable_thinking = false;
+  const template = next.chat_template_kwargs;
+  if (template && typeof template === "object" && "enable_thinking" in template) {
+    next.chat_template_kwargs = { ...(template as Record<string, unknown>), enable_thinking: false };
+  }
+  return next;
 }
 
 export async function streamChatCompletion(options: {

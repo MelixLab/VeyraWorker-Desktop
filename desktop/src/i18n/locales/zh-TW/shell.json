@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "命令面板",
+    "placeholder": "搜尋操作…",
+    "empty": "沒有符合的操作",
+    "newChat": "新增對話",
+    "searchSessions": "搜尋會話",
+    "quickOpen": "快速開啟檔案",
+    "togglePanel": "顯示/收合右側欄",
+    "terminal": "開啟終端",
+    "review": "審閱變更",
+    "settings": "開啟設定",
+    "stop": "停止目前回合",
+    "regenerate": "重新產生回覆",
+    "git": "開啟 Git 管理",
+    "plugins": "開啟外掛市集"
+  },
   "rail": {
     "home": "首頁",
     "architecture": "Agent 架構",

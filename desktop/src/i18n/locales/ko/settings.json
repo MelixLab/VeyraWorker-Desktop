@@ -627,6 +627,14 @@
     "clearFailed": "지우지 못했습니다"
   },
   "general": {
+    "identity": {
+      "section": "Agent 호칭",
+      "desc": "자신을 어떻게 부르고 당신을 어떻게 부를지 설정합니다. 변경은 다음 턴부터 적용됩니다.",
+      "agentName": "Agent 이름",
+      "agentNameDesc": "비워 두면 기본 호칭을 사용합니다.",
+      "userName": "당신을 부르는 이름",
+      "userNameDesc": "이름이나 별명. 비워 두면 기본값을 사용합니다."
+    },
     "viewTabs": {
       "field": "보기 전환",
       "desc": "메인 영역 상단에 '대화 / 궤적' 플로팅 전환을 표시합니다. 메시지가 없는 새 세션에서는 표시되지 않습니다."

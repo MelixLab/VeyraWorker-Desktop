@@ -825,6 +825,9 @@ export async function startServer(options: { port?: number; token?: string } = {
   };
   // 语色：env 给初值，PUT /config/speech-style 运行中实时切换
   let speechStyle = readSpeechStyleFromEnv();
+  // Agent 称呼：env 给初值，PUT /config/identity 运行中实时切换（空 = 不指定）
+  let agentName = (process.env.VEYRA_AGENT_NAME ?? "").trim();
+  let userName = (process.env.VEYRA_USER_NAME ?? "").trim();
   // 命令沙箱：env 给初值；exec 层进程级单例，PUT /config/sandbox 直接覆盖所有 runtime
   setSandboxSettings(readSandboxSettingsFromEnv());
   // 实验开关（桌面端经环境变量注入；默认全关）
@@ -1072,6 +1075,8 @@ export async function startServer(options: { port?: number; token?: string } = {
       instructionSettings,
       builtinSkillsDir: builtinSkillsDir(),
       speechStyle,
+      agentName,
+      userName,
       traceSink,
     });
     instance.onEvent((event) => {
@@ -1347,6 +1352,8 @@ export async function startServer(options: { port?: number; token?: string } = {
         instructionSettings,
         builtinSkillsDir: builtinSkillsDir(),
         speechStyle,
+        agentName,
+        userName,
         traceSink,
       });
       sideRuntime.onEvent((event) =>
@@ -1998,7 +2005,75 @@ export async function startServer(options: { port?: number; token?: string } = {
             sendError(response, 415, "binary_file", "Binary files are not supported.");
             return;
           }
-          sendJson(response, 200, { path: displayPath(session.cwd, file), content: buffer.toString("utf8") });
+          sendJson(response, 200, {
+            path: displayPath(session.cwd, file),
+            content: buffer.toString("utf8"),
+            // 应用内编辑用它做乐观并发控制：磁盘 mtime 变了就提示冲突
+            mtimeMs: info.mtimeMs,
+          });
+        } catch {
+          sendError(response, 404, "not_found", "File not found.");
+        }
+        return;
+      }
+
+      // 保存工作区文件（应用内编辑；与读取保持 1MB 上限，只接受 UTF-8 文本）
+      if (pathname === "/workspace/file" && request.method === "PUT") {
+        const session = runtime.current;
+        if (!session) {
+          sendError(response, 404, "no_session", "No active session.");
+          return;
+        }
+        let body: { path?: unknown; content?: unknown; ifMtimeMs?: unknown; force?: unknown };
+        try {
+          body = await readJsonBody<{
+            path?: unknown;
+            content?: unknown;
+            ifMtimeMs?: unknown;
+            force?: unknown;
+          }>(request);
+        } catch {
+          sendError(response, 400, "invalid_request", "Invalid JSON body.");
+          return;
+        }
+        const relative = typeof body.path === "string" ? body.path.trim() : "";
+        const content = typeof body.content === "string" ? body.content : null;
+        const ifMtimeMs = typeof body.ifMtimeMs === "number" ? body.ifMtimeMs : null;
+        const force = body.force === true;
+        if (!relative || content === null) {
+          sendError(response, 400, "invalid_request", "path and content are required");
+          return;
+        }
+        if (Buffer.byteLength(content, "utf8") > 1_000_000) {
+          sendError(response, 413, "file_too_large", "File is larger than 1 MB.");
+          return;
+        }
+        let file: string;
+        try {
+          file = await resolveWithinWorkspace(session.cwd, relative);
+        } catch {
+          sendError(response, 400, "outside_workspace", "Path is outside the workspace.");
+          return;
+        }
+        try {
+          const info = await stat(file);
+          if (!info.isFile()) {
+            sendError(response, 400, "not_a_file", "Path is not a file.");
+            return;
+          }
+          // 乐观锁：编辑期间文件被外部改动（Agent / 其他编辑器）就拒绝覆盖，
+          // 前端提示用户重新加载或显式强制覆盖。
+          if (!force && ifMtimeMs !== null && Math.round(info.mtimeMs) !== Math.round(ifMtimeMs)) {
+            sendError(response, 409, "file_changed", "File changed on disk since it was opened.");
+            return;
+          }
+          await writeFile(file, content, "utf8");
+          const after = await stat(file);
+          sendJson(response, 200, {
+            path: displayPath(session.cwd, file),
+            size: Buffer.byteLength(content, "utf8"),
+            mtimeMs: after.mtimeMs,
+          });
         } catch {
           sendError(response, 404, "not_found", "File not found.");
         }
@@ -5252,6 +5327,43 @@ export async function startServer(options: { port?: number; token?: string } = {
           instance.speechStyle = next;
         }
         sendJson(response, 200, { style: speechStyle });
+        return;
+      }
+
+      // Agent 称呼：GET 查询；PUT 实时切换（前台/后台/侧边 runtime 全部生效）。
+      // settings.json 的落盘由桌面端负责。
+      if (pathname === "/config/identity" && request.method === "GET") {
+        sendJson(response, 200, { agentName, userName });
+        return;
+      }
+      if (pathname === "/config/identity" && request.method === "PUT") {
+        const body = await readJsonBody<{ agentName?: unknown; userName?: unknown }>(request);
+        if (
+          (body.agentName !== undefined && typeof body.agentName !== "string") ||
+          (body.userName !== undefined && typeof body.userName !== "string")
+        ) {
+          sendError(response, 400, "invalid_request", "agentName and userName must be strings");
+          return;
+        }
+        const nextAgentName = (typeof body.agentName === "string" ? body.agentName : agentName)
+          .trim()
+          .slice(0, 40);
+        const nextUserName = (typeof body.userName === "string" ? body.userName : userName)
+          .trim()
+          .slice(0, 40);
+        agentName = nextAgentName;
+        userName = nextUserName;
+        runtime.agentName = nextAgentName;
+        runtime.userName = nextUserName;
+        if (sideRuntime) {
+          sideRuntime.agentName = nextAgentName;
+          sideRuntime.userName = nextUserName;
+        }
+        for (const instance of backgroundRuntimes.values()) {
+          instance.agentName = nextAgentName;
+          instance.userName = nextUserName;
+        }
+        sendJson(response, 200, { agentName, userName });
         return;
       }
 

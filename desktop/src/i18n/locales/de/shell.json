@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "Befehlspalette",
+    "placeholder": "Aktionen suchen…",
+    "empty": "Keine passende Aktion",
+    "newChat": "Neuer Chat",
+    "searchSessions": "Sitzungen durchsuchen",
+    "quickOpen": "Datei schnell öffnen",
+    "togglePanel": "Seitenleiste umschalten",
+    "terminal": "Terminal öffnen",
+    "review": "Änderungen prüfen",
+    "settings": "Einstellungen öffnen",
+    "stop": "Aktuellen Durchlauf stoppen",
+    "regenerate": "Antwort neu generieren",
+    "git": "Git-Verwaltung öffnen",
+    "plugins": "Plugin-Markt öffnen"
+  },
   "rail": {
     "home": "Start",
     "architecture": "Agent-Architektur",

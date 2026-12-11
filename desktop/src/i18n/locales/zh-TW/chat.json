@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "思考過程",
     "thinkingInProgress": "思考中…",
-    "thinkingDone": "已思考"
+    "thinkingDone": "已思考",
+    "incomplete": "回覆可能沒有輸出完整，傳送「繼續」可以接著寫。",
+    "regenerate": "重新產生"
   },
   "status": {
     "idle": "吃白飯中",

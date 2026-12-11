@@ -1,4 +1,20 @@
 {
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Search actions…",
+    "empty": "No matching actions",
+    "newChat": "New chat",
+    "searchSessions": "Search sessions",
+    "quickOpen": "Quick open file",
+    "togglePanel": "Toggle side panel",
+    "terminal": "Open terminal",
+    "review": "Review changes",
+    "settings": "Open settings",
+    "stop": "Stop current turn",
+    "regenerate": "Regenerate reply",
+    "git": "Open Git manager",
+    "plugins": "Open plugin marketplace"
+  },
   "rail": {
     "home": "Home",
     "architecture": "Agent architecture",

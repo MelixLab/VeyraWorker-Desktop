@@ -217,8 +217,8 @@ const veyra = {
   async openInBrowser(path: string) {
     return safeInvoke("veyra_open_in_browser", { path });
   },
-  async notify(title: string, body: string) {
-    return safeInvoke("veyra_notify", { title, body });
+  async notify(title: string, body: string, filePath?: string) {
+    return safeInvoke("veyra_notify", { title, body, filePath });
   },
   async showInFolder(path: string) {
     return safeInvoke("veyra_show_in_folder", { path });
@@ -711,6 +711,9 @@ const veyra = {
   },
   onCloseRequest(handler: () => void) {
     return subscribe("veyra-close-request", handler);
+  },
+  onNotifyClick(handler: (payload: unknown) => void) {
+    return subscribe("veyra-notify-click", handler);
   },
   onPreferencesChanged(handler: (payload: unknown) => void) {
     return subscribe("veyra-preferences", handler);

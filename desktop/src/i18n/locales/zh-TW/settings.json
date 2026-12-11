@@ -627,6 +627,14 @@
     "clearFailed": "清除失敗"
   },
   "general": {
+    "identity": {
+      "section": "Agent 稱呼",
+      "desc": "設定它如何自稱、如何稱呼你；變更從下一回合開始生效。",
+      "agentName": "Agent 自稱",
+      "agentNameDesc": "留空則使用預設稱呼。",
+      "userName": "Agent 對你的稱呼",
+      "userNameDesc": "例如你的名字或暱稱；留空則使用預設稱呼。"
+    },
     "viewTabs": {
       "field": "檢視切換",
       "desc": "在主區域頂部顯示「對話 / 軌跡」懸浮切換；新會話沒有訊息時不顯示。"

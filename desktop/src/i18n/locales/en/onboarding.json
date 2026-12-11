@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "What's your agent's name?",
+    "desc": "Give it a name; it will introduce itself with this name. You can leave it blank.",
+    "label": "Agent name",
+    "placeholder": "e.g. Veyra / Nova",
+    "hint": "Up to 40 characters. You can change it in Settings anytime."
+  },
+  "userName": {
+    "title": "What should it call you?",
+    "desc": "Tell it how to address you—your name or a nickname. You can leave it blank.",
+    "label": "Your name",
+    "placeholder": "e.g. Alex / Boss",
+    "hint": "Up to 40 characters. You can change it in Settings anytime."
+  },
   "provider": {
     "title": "Choose an AI provider",
     "searchLabel": "Search providers",

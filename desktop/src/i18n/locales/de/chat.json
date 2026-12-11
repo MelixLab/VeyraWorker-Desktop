@@ -17,7 +17,9 @@
   "assistant": {
     "thinking": "Denkprozess",
     "thinkingInProgress": "Denkt nach…",
-    "thinkingDone": "Nachgedacht"
+    "thinkingDone": "Nachgedacht",
+    "incomplete": "Die Antwort ist möglicherweise unvollständig. Sende „weiter“, um fortzufahren.",
+    "regenerate": "Neu generieren"
   },
   "status": {
     "idle": "Kostenloses Snacken",

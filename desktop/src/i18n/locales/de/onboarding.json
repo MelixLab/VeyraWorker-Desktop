@@ -36,6 +36,20 @@
       }
     }
   },
+  "agentName": {
+    "title": "Wie heißt dein Agent?",
+    "desc": "Gib ihm einen Namen; er stellt sich damit vor. Du kannst das Feld leer lassen.",
+    "label": "Agent-Name",
+    "placeholder": "z. B. Veyra / Nova",
+    "hint": "Maximal 40 Zeichen. Jederzeit in den Einstellungen änderbar."
+  },
+  "userName": {
+    "title": "Wie soll er dich nennen?",
+    "desc": "Sag ihm, wie er dich ansprechen soll – Name oder Spitzname. Du kannst das Feld leer lassen.",
+    "label": "Dein Name",
+    "placeholder": "z. B. Alex / Chef",
+    "hint": "Maximal 40 Zeichen. Jederzeit in den Einstellungen änderbar."
+  },
   "provider": {
     "title": "KI-Anbieter wählen",
     "searchLabel": "Anbieter suchen",

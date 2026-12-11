@@ -37,12 +37,13 @@ Title rules:
 const MAX_TITLE_INPUT_CHARS = 1_200;
 /**
  * 标题输出很短（一个 JSON 对象），但**思考型模型**会把预算先花在 reasoning 上：
- * 64 token 几乎必然只够思考、正文为空 —— 标题生成会静默失败（用户只看到兜底标题）。
- * 给到 200 让常规模型从容输出；仍为空时再用 TITLE_RETRY_MAX_TOKENS 重试一次。
+ * 64 token 几乎必然只够思考、正文为空；200 token 也常只够思考 + 半个 JSON
+ * （截断成 `{"title":"C` 这种碎片）。标题请求每个会话只发一次，直接给足
+ * 1200 让思考 + 正文都有空间，比「小预算失败再重试」更省一次往返。
  */
-export const TITLE_MAX_TOKENS = 200;
-/** 标题重试预算：思考型模型想清楚 + 给出正文 */
-export const TITLE_RETRY_MAX_TOKENS = 1_200;
+export const TITLE_MAX_TOKENS = 1_200;
+/** 标题重试预算：首次仍为空/碎片时，明确要求不思考并给更大空间 */
+export const TITLE_RETRY_MAX_TOKENS = 2_400;
 /** 标题最大显示宽度：CJK 记 2、其余记 1（约 18 个汉字或 36 个拉丁字符） */
 const MAX_TITLE_WIDTH = 36;
 
@@ -99,6 +100,11 @@ export function cleanGeneratedTitle(raw: string): string | null {
   const parsed = parseTitleJson(withoutThinking);
   const candidate = parsed ?? firstNonEmptyLine(withoutThinking);
   if (!candidate) return null;
+  // JSON 解析失败时，首行兜底只能接受「本来就不是 JSON」的短句。
+  // 模型撞到输出上限时常留下 `{"title":"C` 这类半个 JSON —— 它够短，
+  // 旧逻辑会把它当成标题存下来（会话列表里就是这个碎片）。直接拒绝，
+  // 让调用方用更大预算重试，或放弃标题。
+  if (parsed === null && looksLikeJson(withoutThinking)) return null;
   // 非 JSON 兜底只接受本来就够短的一行：模型有时直接输出回答正文，
   // 长句不能当标题（否则会出现上百字符的标题）——宁可放弃，让列表回落显示时间。
   if (parsed === null && titleWidth(candidate) > MAX_TITLE_WIDTH) return null;
@@ -147,6 +153,16 @@ function firstNonEmptyLine(text: string): string | null {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .find((line) => line.length > 0) ?? null
+  );
+}
+
+/** 输出看起来是在写 JSON（合法、括号/引号残缺或带围栏）——不能当裸标题。 */
+function looksLikeJson(text: string): boolean {
+  const trimmed = text.trim();
+  return (
+    /^```/.test(trimmed) ||
+    /^[{[]/.test(trimmed) ||
+    /"(?:title|Title)"\s*:/.test(trimmed)
   );
 }
 
