@@ -21,7 +21,7 @@
 | --- | --- |
 | 项目名 | VeyraWorker |
 | 作者 | MEMZUAC |
-| 仓库 | https://github.com/MelixLab/VeyraWorker |
+| 仓库 | https://github.com/MelixLab/VeyraWorker-Desktop |
 | 协议 | GPL-3.0-or-later（与上游一致） |
 | 状态 | 开发中 |
 
@@ -53,10 +53,39 @@ VeyraWorker 在上游 MeowCode 1.6.0 的基础上做了以下实质性修改。�
 - 数据目录由 `%APPDATA%\MeowCode` 改为 `%APPDATA%\VeyraWorker`（启动时
   自动迁移旧目录）。
 
+### 稳定性（2026-12）
+
+- 修复 stderr 写失败触发的自激错误环：上游在异常处理器里继续写 stderr，
+  管道断开后会形成 `console.error → EPIPE → uncaughtException` 的无限循环，
+  表现为间歇性卡死、CPU 满载、内存持续上涨。本仓库改为写失败即降级到
+  内存缓冲、管道损坏只降级不退出，并把 sidecar 的 stderr 落盘改为批量缓冲。
+- 半截检查点写盘从「无界排队」改为「合并写」：原先流式思考期间每个快照
+  都排队等 fsync，写入速度比生成慢数百倍，快照在链上堆积占满内存。
+- 新增运行时诊断：`POST /diagnostics/inspector` 可在不重启的情况下开启
+  Node inspector 抓取 CPU/堆快照；`/diagnostics/memory` 附带最近的 stderr 行。
+
+### 移动端（2026-12）
+
+- 新增 `mobile-relay/`：会话镜像中继服务，基于 SSE 与 SQLite，读/写令牌
+  分离，支持局域网设备配对握手。
+- 新增 `mobile-android/`：安卓端 Viewer 客户端，支持配对、会话浏览与
+  会话内图片预览。
+- 新增 `desktop/src/mobile/`：移动端 Web 界面。
+- 新增桌面侧发布能力（`src/server/mobile-publisher.ts`、`mobile-control.ts`）。
+
+### 多模态与计费
+
+- 接入图片生成（`src/agent/image-generate.ts`、`image-models.ts`），
+  按张计费并把图片积分并入「已用」统计。
+- 图片结果改走会话资产管线持久化，刷新或切换会话后仍可显示。
+
 ### 未修改的部分
 
 - Node agent 内核（`src/agent/`）、插件系统（`src/plugins/`）、
-  HTTP 服务（`src/server/`）的绝大部分逻辑沿用上游。
+  HTTP 服务（`src/server/`）的主体架构与核心流程沿用上游。
+  本仓库在这些目录内的改动集中在稳定性（错误处理、背压、缓存与写盘节流）、
+  会话级模型隔离、工作区文件监听、移动端发布，以及上述多模态能力；
+  逐项清单见本文件「修改声明」各小节与仓库提交历史。
 
 ## 第三方组件
 
