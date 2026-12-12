@@ -63,4 +63,24 @@ describe("repo map", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("returns null when there are no source files", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "repo-map-empty-"));
+    try {
+      await writeFile(path.join(root, "README.md"), "# hi\n");
+      expect(await buildRepoMap(root)).toBeNull();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("truncates to the token budget", async () => {
+    const root = await makeRepo(40);
+    try {
+      const map = await buildRepoMap(root, { maxTokens: 200 });
+      expect(map).toContain("repo map truncated");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
