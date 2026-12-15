@@ -47,6 +47,9 @@ cua-assets/
 !resources/**/*.png
 !desktop/src/assets/**/*.png
 cursor-*.png
+# Agent 接管层的光标素材（resources/agent-overlay.ps1 要用，必须入库）
+!resources/cursor-light.png
+!resources/cursor-dark.png
 frames/
 
 # ---- 编辑器 / 系统 ----

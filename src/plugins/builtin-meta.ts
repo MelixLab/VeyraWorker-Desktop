@@ -26,18 +26,22 @@ export type BuiltinPluginMeta = {
 const COMPUTER_CONTROL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#181818"/><rect x="10" y="12" width="28" height="19" rx="2.5" fill="none" stroke="#4CC2FF" stroke-width="2.4"/><path d="M24 31v6M17 37h14" fill="none" stroke="#4CC2FF" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="21.5" r="6.5" fill="none" stroke="#4CC2FF" stroke-width="2.2"/><path d="M24 13v17M15.5 21.5h17" stroke="#4CC2FF" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
 
-const COMPUTER_CONTROL_DETAIL = `让 agent 看到、点到、打出你的电脑：截屏、鼠标点击、键盘输入、滚动、拖拽、窗口切换、剪贴板读写，共 10 个 \`computer_*\` 工具。实现参考 UI-TARS-desktop（Electron desktopCapturer 截图 + SendInput 注入）与 Anthropic computer-use 的动作空间。
+const COMPUTER_CONTROL_DETAIL = `让 agent 真正接管这台电脑：用无障碍树（UIA）操作任意桌面应用，必要时回退到真实鼠标键盘；共 10 个 \`computer_*\` 工具。接管期间屏幕泛蓝光、顶部有控制浮窗、Agent 光标可见，按 ESC 立即中断。
 
 ## 工作方式
 
-1. 先 \`computer_screenshot\` 截屏（自动缩放到 ≤1280 宽并随结果返回图片）；
-2. 用 \`computer_click\` / \`computer_scroll\` / \`computer_drag\` 操作——坐标以**最近一次截图的像素空间**为准，插件自动换算成屏幕物理坐标（含 DPI 缩放）；
-3. \`computer_type\` 打字走「剪贴板 + CtrlV」（Unicode/IME 可靠，会临时占用并恢复剪贴板）；
-4. 每个动作后再截屏确认结果，逐步推进。
+1. \`computer_windows\` 找到目标窗口；
+2. \`computer_state\` 读取窗口控件树（带 index）和窗口截图；
+3. \`computer_act\` 按 index 精确操作：按钮 invoke、输入框 set_value、toggle/select/focus；
+4. 需要坐标操作时用 \`computer_click_at\` / \`computer_scroll\` / \`computer_drag\`；按键/输入用 \`computer_keys\` / \`computer_type\`；
+5. \`computer_window_activate\` 切前台，\`computer_clipboard\` 读写文本剪贴板；
+6. 每步之后重新 \`computer_state\` 确认界面变化。
 
-## 窗口与剪贴板
+## 接管层
 
-\`computer_window_list\` 列出可见窗口（标题/hwnd/进程名），\`computer_window_activate\` 把窗口切到前台；\`computer_clipboard\` 读写文本剪贴板。
+- 接管期间常驻视觉层：屏幕泛光 + 自定义光标 + “正在控制你的电脑”浮窗；
+- 模型思考时指针会轻微抖动；执行动作时指针沿弧线飞向目标；
+- 用户按 **ESC** 立即中止，本回合内不再执行任何 computer_* 操作。
 
 ## 已知边界
 
@@ -77,7 +81,7 @@ export const BUILTIN_PLUGIN_META: Record<string, BuiltinPluginMeta> = {
   "computer-control": {
     displayName: "电脑控制",
     description:
-      "让 agent 看到并操作这台电脑：截屏、鼠标点击、键盘输入、滚动、拖拽、窗口切换、剪贴板读写（10 个 computer_* 工具）。坐标以最近一次截图的像素空间为准并自动换算 DPI。启用插件即授权 agent 控机，时间线里每个动作可见可中止。",
+      "让 agent 真正接管这台电脑：用无障碍树操作任意桌面应用（10 个 computer_* 工具），接管期间有泛光/光标/浮窗，按 ESC 立即中止。启用插件即授权 agent 控机。",
     iconSvg: COMPUTER_CONTROL_SVG,
     detail: COMPUTER_CONTROL_DETAIL,
     tags: ["computer", "windows", "automation"],
