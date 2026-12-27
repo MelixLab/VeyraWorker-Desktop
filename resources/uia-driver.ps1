@@ -11,7 +11,7 @@
 # Output: one JSON line on stdout.
 
 param(
-  [Parameter(Mandatory = $true)][string]$Action,
+  [string]$Action = "",
   [string]$Window = "",
   [int]$Index = -1,
   [string]$Kind = "invoke",
@@ -21,8 +21,15 @@ param(
   [int]$Y = -1,
   [int]$Limit = 200,
   [string]$Delivery = "background",
+  [switch]$Foreground,
+  [string]$Button = "left",
+  [int]$X2 = -1,
+  [int]$Y2 = -1,
+  [int]$Delta = 0,
+  [string]$Mode = "get",
   [switch]$WithImage,
-  [string]$ShotPath = ""
+  [string]$ShotPath = "",
+  [switch]$Serve
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,6 +70,12 @@ public class W {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
   // Foreground-steal shield: a DISABLED top-level window cannot be raised by an
@@ -78,10 +91,85 @@ public class W {
   public delegate bool EnumProc(IntPtr h, IntPtr p);
   public const uint WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
   public const uint GA_ROOT = 2;
+
+  public const uint ME_LDOWN = 0x0002, ME_LUP = 0x0004;
+  public const uint ME_RDOWN = 0x0008, ME_RUP = 0x0010;
+  public const uint ME_MDOWN = 0x0020, ME_MUP = 0x0040;
+  public const uint ME_WHEEL = 0x0800;
+  public static void Wheel(int delta) {
+    mouse_event(ME_WHEEL, 0, 0, unchecked((uint)delta), UIntPtr.Zero);
+  }
 }
 "@
 
-function Emit($obj) { $obj | ConvertTo-Json -Depth 8 -Compress }
+function Emit($obj) {
+  $script:Result = $obj
+  if (-not $Serve) { $obj | ConvertTo-Json -Depth 8 -Compress }
+}
+
+# Cached UIA elements from the latest state request: act() reuses them instead
+# of walking the whole tree a second time (both faster and less index drift).
+$script:UiaCache = @{ hwnd = [IntPtr]::Zero; nodes = @(); at = Get-Date }
+
+# ---------------------------------------------------------------------------
+# Foreground takeover (Codex-style): really focus the window, then inject real
+# mouse / keyboard input. AttachThreadInput is what makes SetForegroundWindow
+# stick while our PowerShell thread is not the active one.
+# ---------------------------------------------------------------------------
+function Force-Foreground([IntPtr]$h) {
+  if ($h -eq [IntPtr]::Zero) { return }
+  if ([W]::GetForegroundWindow() -eq $h) { return }
+  $tid = [W]::GetCurrentThreadId()
+  $targetPid = 0
+  $tidT = [W]::GetWindowThreadProcessId($h, [ref]$targetPid)
+  $attached = $false
+  try {
+    if ($tidT -ne 0) { $attached = [W]::AttachThreadInput($tid, $tidT, $true) }
+    [void][W]::ShowWindow($h, 9)
+    [void][W]::BringWindowToTop($h)
+    [void][W]::SetForegroundWindow($h)
+  } finally {
+    if ($attached) { [void][W]::AttachThreadInput($tid, $tidT, $false) }
+  }
+  Start-Sleep -Milliseconds 140
+}
+
+function Move-Pointer([int]$x, [int]$y) {
+  [void][W]::SetCursorPos($x, $y)
+  Start-Sleep -Milliseconds 24
+}
+
+function Invoke-RealClick([int]$x, [int]$y, [string]$button) {
+  Move-Pointer $x $y
+  switch ($button) {
+    'right' {
+      [W]::mouse_event([W]::ME_RDOWN, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 28
+      [W]::mouse_event([W]::ME_RUP, 0, 0, 0, [UIntPtr]::Zero)
+    }
+    'middle' {
+      [W]::mouse_event([W]::ME_MDOWN, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 28
+      [W]::mouse_event([W]::ME_MUP, 0, 0, 0, [UIntPtr]::Zero)
+    }
+    default {
+      [W]::mouse_event([W]::ME_LDOWN, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 28
+      [W]::mouse_event([W]::ME_LUP, 0, 0, 0, [UIntPtr]::Zero)
+    }
+  }
+}
+
+function Get-WindowCenter([IntPtr]$h) {
+  $rect = New-Object W+RECT
+  [void][W]::GetWindowRect($h, [ref]$rect)
+  return @{
+    x = [int](($rect.Left + $rect.Right) / 2)
+    y = [int](($rect.Top + $rect.Bottom) / 2)
+    w = [int]($rect.Right - $rect.Left)
+    h = [int]($rect.Bottom - $rect.Top)
+  }
+}
 
 # ---------------------------------------------------------------------------
 # Foreground-steal shield, ported from cua's crates/platform-windows/src/uia/
@@ -445,8 +533,7 @@ function Invoke-PointInWindow([IntPtr]$hostHwnd, [int]$sx, [int]$sy) {
 }
 
 
-$hwnd = Find-Window $Window
-
+function Invoke-Switch {
 switch ($Action) {
   'windows' {
     $list = New-Object System.Collections.ArrayList
@@ -485,6 +572,7 @@ switch ($Action) {
     $win = Get-AutomationWindow $hwnd
     $nodes = @()
     if ($null -ne $win) { $nodes = Get-Nodes $win ([Math]::Min(400, [Math]::Max(20, $Limit))) }
+    $script:UiaCache = @{ hwnd = $hwnd; nodes = $nodes; at = Get-Date }
 
     $out = @{
       ok = $true
@@ -554,7 +642,15 @@ switch ($Action) {
     $win = Get-AutomationWindow $hwnd
     if ($null -eq $win) { Emit @{ ok = $false; error = 'no-automation-element' }; break }
 
-    $nodes = Get-Nodes $win ([Math]::Max($Index + 1, 20))
+    $nodes = $null
+    if ($script:UiaCache.hwnd -eq $hwnd -and
+        ((Get-Date) - $script:UiaCache.at).TotalSeconds -lt 30 -and
+        $Index -ge 0 -and $Index -lt @($script:UiaCache.nodes).Count) {
+      $nodes = $script:UiaCache.nodes
+    } else {
+      $nodes = Get-Nodes $win ([Math]::Max($Index + 1, 20))
+      $script:UiaCache = @{ hwnd = $hwnd; nodes = $nodes; at = Get-Date }
+    }
     if ($Index -lt 0 -or $Index -ge @($nodes).Count) {
       Emit @{ ok = $false; error = 'stale_element_token'; message = 'Index out of range; re-read computer_state first.'; count = @($nodes).Count }
       break
@@ -566,11 +662,13 @@ switch ($Action) {
     # Everything that reaches UIA runs behind the foreground-steal shield:
     # XAML / Chromium hosts call SetForegroundWindow on themselves while
     # handling the pattern, and a disabled top-level can't be raised.
+    if ($Foreground) { Force-Foreground $hwnd }
+
     $script:ok = $false
     $script:via = ''
     $script:err = ''
     try {
-      Invoke-WithFgShield $hwnd {
+      if ($Foreground) {
         try {
           $r = Invoke-NodeAction $node $Kind $Value
           $script:ok = [bool]$r.ok
@@ -579,7 +677,18 @@ switch ($Action) {
         } catch {
           $script:err = $_.Exception.Message
         }
-      } | Out-Null
+      } else {
+        Invoke-WithFgShield $hwnd {
+          try {
+            $r = Invoke-NodeAction $node $Kind $Value
+            $script:ok = [bool]$r.ok
+            $script:via = [string]$r.via
+            if ($r.error) { $script:err = [string]$r.error }
+          } catch {
+            $script:err = $_.Exception.Message
+          }
+        } | Out-Null
+      }
     } catch {
       $script:err = $_.Exception.Message
     }
@@ -596,10 +705,24 @@ switch ($Action) {
       break
     }
 
-    # UIA pattern unavailable: fall back to a posted click at the element center.
+    # UIA pattern unavailable: fall back to a click at the element center.
     if ($null -ne $node.rect) {
       $cx = [int]($node.rect.x + $node.rect.w / 2)
       $cy = [int]($node.rect.y + $node.rect.h / 2)
+
+      if ($Foreground) {
+        Invoke-RealClick $cx $cy 'left'
+        Emit @{
+          ok = $true
+          via = 'SendInput(foreground)'
+          type = $node.type
+          name = $node.name
+          note = 'UIA pattern unavailable; real click at element center'
+          foregroundPreserved = $false
+        }
+        break
+      }
+
       $pt = New-Object W+POINT
       $pt.X = $cx; $pt.Y = $cy
       [void][W]::ScreenToClient($hwnd, [ref]$pt)
@@ -622,6 +745,13 @@ switch ($Action) {
 
   'click_at' {
     if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
+
+    if ($Foreground) {
+      Force-Foreground $hwnd
+      Invoke-RealClick $X $Y $Button
+      Emit @{ ok = $true; via = 'SendInput(foreground)'; x = $X; y = $Y; button = $Button; foregroundPreserved = $false }
+      break
+    }
 
     $wasForeground = ([W]::GetForegroundWindow() -eq $hwnd)
 
@@ -667,8 +797,8 @@ switch ($Action) {
     if (-not $Keys) { Emit @{ ok = $false; error = 'keys-required' }; break }
 
     if ($Delivery -eq 'foreground') {
-      [void][W]::SetForegroundWindow($hwnd)
-      Start-Sleep -Milliseconds 120
+      Force-Foreground $hwnd
+      Start-Sleep -Milliseconds 80
       [System.Windows.Forms.SendKeys]::SendWait($Keys)
       Emit @{ ok = $true; via = 'SendKeys(foreground)'; keys = $Keys }
     } else {
@@ -686,8 +816,8 @@ switch ($Action) {
     if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
 
     if ($Delivery -eq 'foreground') {
-      [void][W]::SetForegroundWindow($hwnd)
-      Start-Sleep -Milliseconds 120
+      Force-Foreground $hwnd
+      Start-Sleep -Milliseconds 80
       $isAscii = $Value -match '^[\x00-\x7F]*$'
       if ($isAscii) {
         [System.Windows.Forms.SendKeys]::SendWait(($Value -replace '([+^%~(){}\[\]])', '{$1}'))
@@ -708,7 +838,151 @@ switch ($Action) {
     break
   }
 
+  'activate' {
+    if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
+    Force-Foreground $hwnd
+    Emit @{
+      ok = $true
+      via = 'SetForegroundWindow'
+      foreground = ([W]::GetForegroundWindow() -eq $hwnd)
+      hwnd = [long]$hwnd
+    }
+    break
+  }
+
+  'scroll' {
+    if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
+    $c = Get-WindowCenter $hwnd
+    $cx = if ($X -ge 0) { $X } else { $c.x }
+    $cy = if ($Y -ge 0) { $Y } else { $c.y }
+    $notches = if ($Delta -eq 0) { 3 } else { [Math]::Abs($Delta) }
+    $notches = [Math]::Min(12, $notches)
+    $step = if ($Delta -lt 0) { -120 } else { 120 }
+    $signed = if ($Delta -lt 0) { -$notches } else { $notches }
+    Force-Foreground $hwnd
+    Move-Pointer $cx $cy
+    for ($i = 0; $i -lt $notches; $i++) {
+      [W]::Wheel($step)
+      Start-Sleep -Milliseconds 26
+    }
+    Emit @{ ok = $true; via = 'SendInput(wheel)'; x = $cx; y = $cy; delta = $signed }
+    break
+  }
+
+  'drag' {
+    if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
+    if ($X2 -lt 0 -or $Y2 -lt 0) { Emit @{ ok = $false; error = 'drag-target-required' }; break }
+    Force-Foreground $hwnd
+    Move-Pointer $X $Y
+    [W]::mouse_event([W]::ME_LDOWN, 0, 0, 0, [UIntPtr]::Zero)
+    $steps = 16
+    for ($i = 1; $i -le $steps; $i++) {
+      $t = $i / [double]$steps
+      $px = [int]($X + ($X2 - $X) * $t)
+      $py = [int]($Y + ($Y2 - $Y) * $t)
+      [void][W]::SetCursorPos($px, $py)
+      Start-Sleep -Milliseconds 16
+    }
+    [W]::mouse_event([W]::ME_LUP, 0, 0, 0, [UIntPtr]::Zero)
+    Emit @{ ok = $true; via = 'SendInput(foreground)'; fromX = $X; fromY = $Y; toX = $X2; toY = $Y2 }
+    break
+  }
+
+  'clipboard' {
+    if ($Mode -eq 'set') {
+      Set-Clipboard -Value $Value
+      Emit @{ ok = $true; mode = 'set'; length = $Value.Length }
+    } else {
+      $text = ''
+      try { $text = Get-Clipboard -Raw -ErrorAction Stop } catch { $text = '' }
+      Emit @{ ok = $true; mode = 'get'; text = $text }
+    }
+    break
+  }
+
+  'focusrect' {
+    if ($hwnd -eq [IntPtr]::Zero) { Emit @{ ok = $false; error = 'window-not-found' }; break }
+    $rect = $null
+    $name = ''
+    $type = ''
+    $win = Get-AutomationWindow $hwnd
+    if ($null -ne $win) {
+      try {
+        $cond = New-Object System.Windows.Automation.PropertyCondition(
+          [System.Windows.Automation.AutomationElement]::HasKeyboardFocusProperty, $true)
+        $focused = $win.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $cond)
+        if ($null -ne $focused) {
+          try {
+            $b = $focused.Current.BoundingRectangle
+            if (-not $b.IsEmpty) {
+              $rect = @{ x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
+            }
+          } catch { }
+          try { $name = ($focused.Current.Name -replace '\s+', ' ').Trim() } catch { }
+          try { $type = $focused.Current.ControlType.ProgrammaticName -replace '^ControlType\.', '' } catch { }
+        }
+      } catch { }
+    }
+    if ($null -eq $rect) {
+      $c = Get-WindowCenter $hwnd
+      $rect = @{ x = $c.x - 10; y = $c.y - 10; w = 20; h = 20 }
+    }
+    Emit @{ ok = $true; rect = $rect; name = $name; type = $type }
+    break
+  }
+
   default {
     Emit @{ ok = $false; error = "unknown action: $Action" }
   }
 }
+}  # end Invoke-Switch
+
+# ---------------------------------------------------------------------------
+# Serve mode: load UIAutomation once, then answer JSON requests over stdin.
+# Request:  {"id":1,"action":"state","window":"...","limit":200,...}
+# Response: {"id":1,"result":{...}}
+# ---------------------------------------------------------------------------
+if ($Serve) {
+  '{"ready":true}' | Write-Output
+  [Console]::Out.Flush()
+  while ($true) {
+    $line = [Console]::In.ReadLine()
+    if ($null -eq $line) { break }
+    if (-not $line.Trim()) { continue }
+    $req = $null
+    try {
+      $req = $line | ConvertFrom-Json
+      $script:Action = [string]$req.action
+      $script:Window = [string]$req.window
+      $script:Index = if ($null -ne $req.index) { [int]$req.index } else { -1 }
+      $script:Kind = [string]$req.kind
+      $script:Value = [string]$req.value
+      $script:Keys = [string]$req.keys
+      $script:X = if ($null -ne $req.x) { [int]$req.x } else { -1 }
+      $script:Y = if ($null -ne $req.y) { [int]$req.y } else { -1 }
+      $script:X2 = if ($null -ne $req.x2) { [int]$req.x2 } else { -1 }
+      $script:Y2 = if ($null -ne $req.y2) { [int]$req.y2 } else { -1 }
+      $script:Delta = if ($null -ne $req.delta) { [int]$req.delta } else { 0 }
+      $script:Mode = if ($req.mode) { [string]$req.mode } else { 'get' }
+      $script:Limit = if ($null -ne $req.limit) { [int]$req.limit } else { 200 }
+      $script:Delivery = if ($req.delivery) { [string]$req.delivery } else { 'background' }
+      $script:Button = if ($req.button) { [string]$req.button } else { 'left' }
+      $script:Foreground = [bool]$req.foreground
+      $script:WithImage = [bool]$req.withImage
+      $script:ShotPath = [string]$req.shotPath
+      $script:Result = $null
+      $script:hwnd = Find-Window $script:Window
+      Invoke-Switch | Out-Null
+      @{ id = $req.id; result = $script:Result } | ConvertTo-Json -Depth 8 -Compress
+      [Console]::Out.Flush()
+    } catch {
+      $rid = if ($null -ne $req) { $req.id } else { 0 }
+      @{ id = $rid; result = @{ ok = $false; error = $_.Exception.Message } } | ConvertTo-Json -Depth 8 -Compress
+      [Console]::Out.Flush()
+    }
+  }
+  exit 0
+}
+
+$hwnd = Find-Window $Window
+Invoke-Switch

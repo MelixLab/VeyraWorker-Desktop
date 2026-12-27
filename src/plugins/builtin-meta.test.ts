@@ -26,8 +26,8 @@ describe("builtin 插件元数据", () => {
     expect(meta!.iconSvg.startsWith("<svg")).toBe(true);
     expect(meta!.iconSvg).toContain('viewBox="0 0 48 48"');
     expect(meta!.iconSvg).toContain("#4CC2FF");
-    expect(meta!.detail).toContain("computer_screenshot");
-    expect(meta!.detail).toContain("computer_click");
+    expect(meta!.detail).toContain("computer_windows");
+    expect(meta!.detail).toContain("computer_state");
     expect(meta!.detail).toContain("授权");
     expect(meta!.detail.length).toBeGreaterThan(200);
     expect(BUILTIN_PLUGIN_META["computer-control"].tags).toContain("computer");
